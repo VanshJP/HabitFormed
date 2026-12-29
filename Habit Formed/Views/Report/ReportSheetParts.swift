@@ -1,20 +1,32 @@
 import SwiftUI
 
+// MARK: - Sizing
+
+/// On iPad, a sheet tall enough for a whole card between its bars. An iPhone
+/// sheet goes by its detents.
+struct CardSheetSizing: PresentationSizing {
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        ProposedViewSize(width: 600, height: 900)
+    }
+}
+
 // MARK: - Preview
 
 /// The card as the send page shows it: the very poster that is sent
-/// (`ReportPosterView`), live and scaled to the page's width, so a theme or
-/// a switch shows the moment it is tapped and a card too tall for a chat
-/// shows widened, as a friend will get it. The image is drawn only when the
-/// card is sent (`ReportCardRenderer`).
+/// (`ReportPosterView`), live and as wide as everything else on the page, or
+/// a little less so that all of it and the note under it show at once. The
+/// image is drawn only when the card is sent (`ReportCardRenderer`).
 struct ReportPreview<Card: View>: View {
+    /// The room there is between the bars.
+    let maxHeight: CGFloat
     @ViewBuilder let card: Card
 
     @State private var available: CGFloat = 0
     @State private var size: CGSize = .zero
 
     var body: some View {
-        let scale = available > 0 && size.width > 0 ? min(available / size.width, 1) : 1
+        let fits = available > 0 && size.width > 0 && size.height > 0
+        let scale = fits ? min(available / size.width, max(maxHeight, 200) / size.height, 1) : 1
         let shape = RoundedRectangle(cornerRadius: AppLayout.cardRadius / scale, style: .continuous)
         Color.clear
             .frame(maxWidth: .infinity)
@@ -26,11 +38,11 @@ struct ReportPreview<Card: View>: View {
                     .clipShape(shape)
                     .overlay { shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 1 / scale) }
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                    .shadow(color: .black.opacity(0.35), radius: 22 / scale, y: 12 / scale)
                     .scaleEffect(scale, anchor: .top)
                     .allowsHitTesting(false)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
+            .padding(.top, 8)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Card preview")
     }

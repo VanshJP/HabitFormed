@@ -9,6 +9,13 @@ import SwiftUI
 /// existing one. The rail follows declaration order. Adding a look is one new
 /// case plus one line in `look`.
 nonisolated enum AppCanvas: Int, CaseIterable, Identifiable, Sendable {
+    // The landscapes, numbered as in Sharp, where they were drawn.
+    case summit = 22
+    case pines = 26
+    case camp = 27
+    case lighthouse = 28
+    case wave = 29
+    case islands = 31
     case classic = 0
     // The plain ones sit up front: the quiet choice should not need a scroll.
     case black = 9
@@ -25,10 +32,35 @@ nonisolated enum AppCanvas: Int, CaseIterable, Identifiable, Sendable {
     case dusk = 7
     case noir = 8
 
+    /// What the app wears until a look is picked.
+    static let standard: AppCanvas = .summit
+
+    static let scenes = allCases.filter { $0.scene != nil }
+    static let colors = allCases.filter { $0.scene == nil }
+
     var id: Int { rawValue }
+
+    /// The landscape this look stands on, if it has one.
+    var scene: CanvasScene? {
+        switch self {
+        case .summit: return .summit
+        case .pines: return .pines
+        case .camp: return .camp
+        case .lighthouse: return .lighthouse
+        case .wave: return .wave
+        case .islands: return .islands
+        default: return nil
+        }
+    }
 
     var displayName: String {
         switch self {
+        case .summit: return "Summit"
+        case .pines: return "Pines"
+        case .camp: return "Camp"
+        case .lighthouse: return "Lighthouse"
+        case .wave: return "Wave"
+        case .islands: return "Islands"
         case .classic: return "Classic"
         case .midnight: return "Midnight"
         case .mist: return "Mist"
@@ -46,9 +78,12 @@ nonisolated enum AppCanvas: Int, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The art this entry paints.
-    var look: CanvasLook {
+    /// The art this entry paints, in the light of the hour.
+    var look: CanvasLook { look(at: .now) }
+
+    func look(at time: DayPart) -> CanvasLook {
         switch self {
+        case .summit, .pines, .camp, .lighthouse, .wave, .islands: return .scene(scene ?? .summit, time)
         case .classic: return .classic
         case .midnight: return .midnight
         case .mist: return .mist

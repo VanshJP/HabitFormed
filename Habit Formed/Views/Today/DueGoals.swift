@@ -1,39 +1,36 @@
 import SwiftData
 import SwiftUI
 
-/// The one-time goals whose day is this week, under Today's habits, so a
-/// race or a trip is there to slide on the day without opening the year.
-/// Below them the next key date further out, a door to its month.
+/// The goals with a day this week, over Today's habits, so a race or a
+/// launch is there to slide on the day without opening Goals.
 struct DueGoals: View {
     let goals: [YearGoal]
     let today: Date
-    let onOpenDate: (YearGoal) -> Void
 
     static let window = 7
 
     var body: some View {
-        let day = today.startOfDay
-        let dated = goals.compactMap { goal in goal.targetDate.map { (goal: goal, days: GoalMath.days(from: day, to: $0)) } }
-            .sorted { $0.days < $1.days }
-        let due = dated.filter { entry in
+        let due = Self.dated(goals, today: today).filter { entry in
             guard entry.goal.kind == .once, (-Self.window...Self.window).contains(entry.days) else { return false }
             return entry.goal.completedAt.map { $0.isSameDay(as: today) } ?? true
         }
-        let next = dated.first { $0.days > Self.window && $0.goal.completedAt == nil }
-
-        VStack(spacing: 8) {
-            ForEach(due, id: \.goal.id) { DueGoalRow(goal: $0.goal, days: $0.days) }
-            if let next {
-                Button {
-                    Haptics.selection()
-                    onOpenDate(next.goal)
-                } label: {
-                    HeaderLinkLabel("\(next.days) days to \(next.goal.title)")
-                }
-                .buttonStyle(.textLink)
-                .frame(maxWidth: .infinity)
+        if !due.isEmpty {
+            VStack(spacing: 8) {
+                ForEach(due, id: \.goal.id) { DueGoalRow(goal: $0.goal, days: $0.days) }
             }
         }
+    }
+
+    /// The next open day past this week, for the line under Today's title.
+    static func next(_ goals: [YearGoal], today: Date) -> (goal: YearGoal, days: Int)? {
+        dated(goals, today: today).first { $0.days > window && $0.goal.completedAt == nil }
+    }
+
+    /// Goals with a day, soonest first.
+    private static func dated(_ goals: [YearGoal], today: Date) -> [(goal: YearGoal, days: Int)] {
+        let day = today.startOfDay
+        return goals.compactMap { goal in goal.targetDate.map { (goal: goal, days: GoalMath.days(from: day, to: $0)) } }
+            .sorted { $0.days < $1.days }
     }
 }
 

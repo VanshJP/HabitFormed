@@ -34,7 +34,7 @@ check(GoalMath.fill(goal(.reach, 225, 225, 225), today: day(5, 1)).isFinite, "st
 
 // An average is not finished because one night was good.
 let sleep = goal(.average, nil, 7.1, 7, "hours")
-check(GoalMath.fill(sleep, today: day(1, 3)) < 0.01, "7.1 hours on Jan 3 is not a full square")
+check(GoalMath.fill(sleep, today: day(1, 3)) < 0.01, "7.1 hours on Jan 3 does not fill the year")
 check(pace(sleep, day(5, 1)) == .onPace, "holding the average")
 check(pace(goal(.average, nil, 6.5, 7, "hours"), day(5, 1)) == .behind("30m"), "half an hour short: \(pace(goal(.average, nil, 6.5, 7, "hours"), day(5, 1)))")
 check(pace(goal(.average, nil, 0, 7, "hours"), day(5, 1)) == .open, "no nights yet")
@@ -55,24 +55,5 @@ check(GoalMath.habit(kept: 42, asks: 52, unit: "weeks", from: day(1, 1), until: 
 check(pace(goal(.count, 0, 0, 20, "books"), day(12, 29, 2026)) == .open, "planning in December")
 check(GoalMath.fill(goal(.once, nil, 0, 1, done: true), today: day(5, 1)) == 1, "done is full")
 
-// The board, for anyone.
-for count in 0...40 {
-    let shape = BoardShape(count: count)
-    let held = shape.places.compactMap { $0 }
-    check(held == Array(0..<count), "\(count) goals keep their order")
-    if count < 24 { check(shape.nextPlace != nil, "\(count) goals leave a place for the next") }
-    check(shape.places.count % shape.columns == 0, "\(count) goals fill whole rows")
-    if count <= 25 { check(shape.places.count == shape.columns * shape.columns, "\(count) goals make a square") }
-}
-check([0, 3, 4, 8, 9, 15, 16, 24, 25, 30].map { BoardShape(count: $0).columns } == [2, 2, 3, 3, 4, 4, 5, 5, 5, 5], "how it grows")
-check(BoardShape(count: 24).places[12] == nil, "24 goals leave the middle free")
-check(BoardShape(count: 24).isCard && !BoardShape(count: 23).isCard && BoardShape(count: 25).isCard && !BoardShape(count: 26).isCard, "when it is a full card")
-let card = BoardShape(count: 24)
-let across: Set<Int> = [10, 11, 12]          // the middle row's goals but one, round the free middle
-let lines = card.lines { across.contains($0) }
-check(lines.made.isEmpty && lines.near?.missing == 14, "one square from the middle row: \(String(describing: lines.near))")
-check(card.lines { _ in true }.made.count == 12, "a full card is twelve lines")
-check(BoardShape(count: 9).lines { _ in true }.made.isEmpty, "no lines off a full card")
-
-print(failures == 0 ? "goal math and board shapes hold" : "\(failures) wrong")
+print(failures == 0 ? "goal math holds" : "\(failures) wrong")
 exit(failures == 0 ? 0 : 1)

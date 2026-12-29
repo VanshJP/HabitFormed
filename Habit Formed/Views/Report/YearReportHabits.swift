@@ -93,6 +93,8 @@ struct YearReportHabits: View {
             HStack(spacing: 6) {
                 bar(row.rate, tint: tint)
                 Text("\((row.rate * 100).safeRounded)%")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .font(.footnote.weight(.bold).monospacedDigit())
                     .foregroundStyle(palette.ink)
                     .frame(width: rateWidth, alignment: .trailing)

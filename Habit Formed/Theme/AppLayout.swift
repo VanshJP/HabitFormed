@@ -65,6 +65,13 @@ extension View {
             .padding(.bottom, AppLayout.pageBottom)
     }
 
+    /// Spacing for a bar pinned to a page's or a sheet's foot.
+    func pinnedBar() -> some View {
+        padding(.horizontal, AppLayout.pageHorizontal)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+    }
+
     /// Caps a column at `AppLayout.readableWidth` and centres it in the width
     /// it was offered: a `safeAreaBar` footer, a floating drawer, a session
     /// screen's stack. The canvas behind it stays full-bleed. Frames only, so

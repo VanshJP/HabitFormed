@@ -4,7 +4,7 @@ import UIKit
 
 /// The report sheet: one card for the day, the week or the year so far,
 /// picked at the top, in the look set ahead of time, so sending is the card,
-/// a note if you like, and Text it or Share, always in reach at the foot.
+/// a note if you like, and where it goes, always in reach at the foot.
 /// Edit (or a tap on the card) opens the studio, where the card is edited
 /// on itself; whatever is picked there is the look next time too. Settings
 /// opens the studio alone (`isPreset`), with nothing to send. Every card
@@ -25,7 +25,7 @@ struct ReportSheet: View {
     @AppStorage(AppPreferences.reporterName) private var reporterName = ""
     @AppStorage(AppPreferences.reportTheme) private var themeRaw = ReportTheme.app.rawValue
     @AppStorage(AppPreferences.reportLayout) private var layoutRaw = ReportLayout.list.rawValue
-    @AppStorage(AppPreferences.reportYearLayout) private var yearLayoutRaw = YearLayout.board.rawValue
+    @AppStorage(AppPreferences.reportYearLayout) private var yearLayoutRaw = YearLayout.goals.rawValue
     @AppStorage(AppPreferences.reportRing) private var ringRaw = ReportRing.big.rawValue
     @AppStorage(AppPreferences.reportAccent) private var accentHex = ""
     @AppStorage(AppPreferences.reportFont) private var fontRaw = ReportFont.standard.rawValue
@@ -50,6 +50,8 @@ struct ReportSheet: View {
     @State private var metrics: DayHealthMetrics = .empty
     @State private var askedHealth = false
     @State private var showGroups = false
+    /// The height the card can take without scrolling.
+    @State private var room: CGFloat = 0
 
     init(day: Date, scope: ReportScope = .day, isPreset: Bool = false) {
         self.day = day.startOfDay
@@ -64,7 +66,7 @@ struct ReportSheet: View {
             theme: ReportTheme(rawValue: themeRaw) ?? .app,
             appLook: canvas.look,
             layout: ReportLayout(rawValue: layoutRaw) ?? .list,
-            yearLayout: YearLayout(rawValue: yearLayoutRaw) ?? .board,
+            yearLayout: YearLayout(rawValue: yearLayoutRaw) ?? .goals,
             ring: ReportRing(rawValue: ringRaw) ?? .big,
             accentHex: accentHex,
             font: ReportFont(rawValue: fontRaw) ?? .standard,
@@ -104,21 +106,8 @@ struct ReportSheet: View {
         }
     }
 
-    private var title: String {
-        if isPreset { return "Report style" }
-        switch scope {
-        case .day:
-            if day.isToday { return "Today" }
-            if day.isYesterday { return "Yesterday" }
-            return day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
-        case .week:
-            if day.isToday { return "Last 7 days" }
-            return "7 days to \(day.formatted(.dateTime.month(.abbreviated).day()))"
-        case .year:
-            let year = day.formatted(.dateTime.year())
-            return Calendar.current.isDate(day, equalTo: Date(), toGranularity: .year) ? "\(year) so far" : year
-        }
-    }
+    /// The card says which day, week or year it is.
+    private var title: String { isPreset ? "Report style" : isEditing ? "Edit" : "Send" }
 
     // MARK: - Body
 
@@ -138,6 +127,7 @@ struct ReportSheet: View {
                 ReportScopePicker(scope: $scope)
                     .padding(.horizontal, AppLayout.pageHorizontal)
                     .padding(.bottom, 6)
+                    .readableColumn()
             }
             .safeAreaBar(edge: .bottom) {
                 // Always in reach while sending, so a tall card never pushes
@@ -149,8 +139,6 @@ struct ReportSheet: View {
                     ) {
                         built.image(options: options)
                     }
-                    .pinnedBar()
-                    .readableColumn()
                 }
             }
             .background { AppBackground(style: .subtle) }
@@ -168,6 +156,7 @@ struct ReportSheet: View {
             }
         }
         .presentationDetents([.large])
+        .presentationSizing(CardSheetSizing())
         .presentationBackground { AppBackground(style: .subtle) }
         .sheet(isPresented: $showGroups) { AccountabilityGroupsSheet() }
         .task(id: needsHealth) { await loadHealth() }
@@ -183,7 +172,7 @@ struct ReportSheet: View {
     private func sendPage(_ built: ReportBuilt, _ options: ReportOptions) -> some View {
         PageScrollView {
             VStack(alignment: .leading, spacing: AppLayout.chapterSpacing) {
-                ReportPreview { ReportBuiltPoster(built: built, options: options) }
+                ReportPreview(maxHeight: room) { ReportBuiltPoster(built: built, options: options) }
                     // A new look or switch eases in; the note is left out so
                     // typing does not animate every letter.
                     .motion(AppMotion.settle, value: options.style)
@@ -203,6 +192,11 @@ struct ReportSheet: View {
             .padding(.bottom, AppLayout.pageBottom)
         }
         .scrollDismissesKeyboard(.interactively)
+        .background {
+            // The note's row and the gaps round it come off, so the card and
+            // the note show together, over the keyboard too.
+            Color.clear.onGeometryChange(for: CGFloat.self, of: \.size.height) { room = $0 - 88 }
+        }
     }
 
     private func openStudio() {
@@ -232,7 +226,7 @@ struct ReportSheet: View {
                 case .week: EmptyView()
                 }
             case .content:
-                ReportContentTool(scope: scope, layout: options.layout, note: isPreset ? nil : $note)
+                ReportContentTool(scope: scope, layout: options.layout, year: Calendar.current.component(.year, from: day), note: isPreset ? nil : $note)
             case .style:
                 ReportStyleTool(scope: scope, layout: options.layout)
             }

@@ -86,11 +86,7 @@ struct ReportCanvas: View {
     let paper: Color
 
     var body: some View {
-        if let look {
-            CanvasLookView(look: look, mood: .session)
-        } else {
-            paper
-        }
+        ReportBackdropView(backdrop: look.map { .canvas($0) } ?? .color(paper))
     }
 }
 
@@ -111,12 +107,28 @@ enum ReportBackdrop {
     }
 }
 
+/// A landscape keeps its land on a card too, low and dim, so what is written
+/// over it reads as it does on the sky.
 struct ReportBackdropView: View {
     let backdrop: ReportBackdrop
 
+    /// How far the plain ground at the image's foot is let off the card.
+    private let sunk: CGFloat = 84
+
     var body: some View {
         switch backdrop {
-        case .canvas(let look): CanvasLookView(look: look, mood: .session)
+        case .canvas(let look):
+            CanvasLookView(look: look, mood: .session)
+                .overlay(alignment: .bottom) {
+                    if case .scene(let scene, let time) = look {
+                        Image(scene.imageName(at: time))
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .offset(y: sunk)
+                            .opacity(0.3)
+                    }
+                }
+                .clipped()
         case .color(let color): color
         }
     }

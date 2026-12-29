@@ -7,6 +7,8 @@ import SwiftUI
 struct ReportContentTool: View {
     let scope: ReportScope
     let layout: ReportLayout
+    /// The year whose goals the card shows.
+    let year: Int
     /// This card's note, or nil in Settings, where there is no card to send.
     let note: Binding<String>?
 
@@ -15,7 +17,7 @@ struct ReportContentTool: View {
 
     @Query(sort: \YearGoal.createdAt) private var goals: [YearGoal]
 
-    @AppStorage(AppPreferences.reportYearLayout) private var yearLayoutRaw = YearLayout.board.rawValue
+    @AppStorage(AppPreferences.reportYearLayout) private var yearLayoutRaw = YearLayout.goals.rawValue
     @AppStorage(AppPreferences.reporterName) private var reporterName = ""
     @AppStorage(AppPreferences.reportHiddenHabits) private var hiddenRaw = ""
     @AppStorage(AppPreferences.reportShowStreaks) private var showStreaks = true
@@ -35,10 +37,10 @@ struct ReportContentTool: View {
             if let note {
                 ReportNoteField(note: note)
             }
-            if !habits.isEmpty || showsBoard {
+            if !habits.isEmpty || showsGoals {
                 chipBand {
-                    if showsBoard {
-                        ForEach(goals) { goal in
+                    if showsGoals {
+                        ForEach(yearGoals) { goal in
                             ToggleChip(title: goal.title, icon: goal.symbol, tint: goal.color, isOn: includes(goal.id))
                         }
                     }
@@ -74,13 +76,16 @@ struct ReportContentTool: View {
         switch scope {
         case .day: return layout != .minimal
         case .week: return false
-        case .year: return !showsBoard
+        case .year: return !showsGoals
         }
     }
 
-    /// The year as its board, where goals can be left out too.
-    private var showsBoard: Bool {
-        scope == .year && (YearLayout(rawValue: yearLayoutRaw) ?? .board) == .board
+    private var yearGoals: [YearGoal] { goals.filter { $0.year == year } }
+
+    /// The year as its goals, any of which can be left out too. A year with
+    /// none shows its days.
+    private var showsGoals: Bool {
+        scope == .year && (YearLayout(rawValue: yearLayoutRaw) ?? .goals) == .goals && !yearGoals.isEmpty
     }
 
     /// A band of chips on the panel. Their hit frames sit 5pt clear of the

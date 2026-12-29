@@ -27,6 +27,9 @@ nonisolated struct GoalReading: Equatable, Sendable, Identifiable {
     var id: String { choice }
 
     var isHabit: Bool { shape == .habit }
+
+    /// The same line for a step toward another goal.
+    var stepLine: String { line.hasPrefix("A goal") ? "A step" + line.dropFirst("A goal".count) : line }
 }
 
 /// Reads any goal as it would be written on paper: "Read 20 books", "Floss
@@ -35,7 +38,7 @@ nonisolated struct GoalReading: Equatable, Sendable, Identifiable {
 /// the same thing each time. It can be wrong, so it always returns the other
 /// ways to take the words too, likeliest first.
 nonisolated enum GoalGuess {
-    /// `year` is the board's, which a date without a year belongs to.
+    /// `year` is the one planned, which a date without a year belongs to.
     static func read(_ text: String, year: Int, calendar: Calendar = .current) -> [GoalReading] {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard typed.contains(where: { $0.isLetter || $0.isNumber }) else { return [] }

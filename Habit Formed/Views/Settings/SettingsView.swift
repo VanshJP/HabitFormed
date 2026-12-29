@@ -7,7 +7,7 @@ import SwiftData
 struct SettingsView: View {
     @Environment(NotificationService.self) private var notifications
 
-    @AppStorage(AppPreferences.appCanvas) private var canvasRaw = AppCanvas.classic.rawValue
+    @AppStorage(AppPreferences.appCanvas) private var canvasRaw = AppCanvas.standard.rawValue
     @AppStorage(AppPreferences.glassAppearance) private var glassRaw = GlassAppearance.light.rawValue
     @AppStorage(AppPreferences.logSound) private var logSound = true
     @AppStorage(AppPreferences.todayLayout) private var layoutRaw = TodayLayout.tiles.rawValue
@@ -185,16 +185,10 @@ struct SettingsView: View {
     private var lookSection: some View {
         GlassSection("Look") {
             VStack(alignment: .leading, spacing: 12) {
-                SwatchRail(
-                    items: AppCanvas.allCases,
-                    selection: Binding(
-                        get: { AppCanvas(rawValue: canvasRaw) ?? .classic },
-                        set: { canvasRaw = $0.rawValue }
-                    ),
-                    name: \.displayName
-                ) { canvas in
-                    CanvasLookView(look: canvas.look)
-                }
+                CanvasPicker(selection: Binding(
+                    get: { AppCanvas(rawValue: canvasRaw) ?? .standard },
+                    set: { canvasRaw = $0.rawValue }
+                ))
                 Panel {
                     SettingsRow("Glass", icon: "circle.lefthalf.filled") {
                         ForEach(GlassAppearance.allCases) { glass in

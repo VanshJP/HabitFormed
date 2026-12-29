@@ -7,9 +7,9 @@ struct SwatchRail<Item: Identifiable & Hashable, Swatch: View>: View {
     let items: [Item]
     @Binding var selection: Item
     let name: (Item) -> String
+    var size = CGSize(width: 56, height: 56)
     @ViewBuilder let swatch: (Item) -> Swatch
 
-    private let size: CGFloat = 56
     private let gap: CGFloat = 3
 
     var body: some View {
@@ -35,7 +35,7 @@ struct SwatchRail<Item: Identifiable & Hashable, Swatch: View>: View {
         } label: {
             VStack(spacing: 6) {
                 swatch(item)
-                    .frame(width: size, height: size)
+                    .frame(width: size.width, height: size.height)
                     .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                     .padding(gap)
                     .overlay {

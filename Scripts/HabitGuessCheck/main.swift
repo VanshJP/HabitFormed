@@ -91,6 +91,8 @@ expect("Practice piano 30 min 3 times a week") { $0.minutes == 30 && $0.weeklyTa
 // A count a week is checked off by hand; a timer has no every-few-days.
 expect("Run 5k 3 times a week") { $0.source == nil && $0.weeklyTarget == 3 && $0.title == "Run 5k" }
 expect("Meditate 10 min every 2 days") { $0.minutes == 10 && $0.frequency == nil }
+expect("Film TikToks 5 times a week") { $0.symbol == "video.fill" && $0.weeklyTarget == 5 && $0.title == "Film TikToks" }
+expect("Post 3 times a week") { $0.symbol == "paperplane.fill" && $0.weeklyTarget == 3 && $0.title == "Post" }
 expect("Brush teeth twice") { $0.symbol == "mouth.fill" && $0.frequency == nil }
 
 // Days of the week are that many a week, and the reminder's days.

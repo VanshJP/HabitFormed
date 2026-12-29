@@ -123,7 +123,7 @@ nonisolated struct DaySummary: Sendable, Identifiable, Hashable {
 
 // MARK: - Ledger
 
-/// Day-level maths shared by Today's header, the week strip, History and the
+/// Day-level maths shared by Today's bar, History and the
 /// daily report, so every surface agrees on "4 of 6" and the streak.
 nonisolated enum DayLedger {
     /// How far back a streak walk may go before it gives up.

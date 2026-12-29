@@ -79,7 +79,7 @@ struct HabitDetailView: View {
                     .font(.displayNumeral)
                     .foregroundStyle(.white)
                     .contentTransition(.numericText(value: Double(streak)))
-                Text("\(habit.streakUnit(for: streak)) streak")
+                Text("\(streakUnit) streak")
                     .font(.headline)
                     .foregroundStyle(.secondary)
             }
@@ -104,18 +104,30 @@ struct HabitDetailView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(status.isUrgent ? AnyShapeStyle(habit.color.glyphTone) : AnyShapeStyle(.secondary))
             }
+
+            HabitGoalLink(habit: habit)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 4)
     }
 
-    /// "Daily · 48 logs · 3 this week". Weekly habits count toward the target.
+    /// Written out, since the number has the room: "8 week streak".
+    private var streakUnit: String {
+        switch habit.frequency {
+        case .daily: return "day"
+        case .weekly: return "week"
+        case .interval: return "cycle"
+        }
+    }
+
+    /// "Daily · 48 logs · 3 this week", or "48 logs · 3 of 5 this week" for a
+    /// weekly habit, whose target says its schedule.
     private var factLine: String {
         let logs = totalCompletions == 1 ? "1 log" : "\(totalCompletions) logs"
-        let week = habit.frequency == .weekly
-            ? "\(habit.completionsThisWeek) of \(habit.weeklyTarget) this week"
-            : "\(habit.completionsThisWeek) this week"
-        return [habit.scheduleLabel, logs, week].joined(separator: " · ")
+        let week = habit.completionsThisWeek
+        guard habit.frequency != .weekly else { return "\(logs) · \(week) of \(habit.weeklyTarget) this week" }
+        return [habit.scheduleLabel, logs, "\(week) this week"].joined(separator: " · ")
     }
 
     /// The usual log time and the reminder, said once: a learned reminder
@@ -209,6 +221,7 @@ struct HabitDetailView: View {
                 .focused($noteFocused)
                 .submitLabel(.done)
                 .inputWell(isFocused: noteFocused)
+                .keepsInView(typing: entry.note, isFocused: noteFocused)
                 .onChange(of: noteFocused) { _, focused in
                     if !focused { try? modelContext.save() }
                 }
@@ -232,11 +245,7 @@ struct HabitDetailView: View {
     // MARK: - Calendar
 
     private var calendarSection: some View {
-        let completed = habit.completionDays
-        let days = Date.trailingDays(calendarWeeks * 7)
-        let logged = days.filter { completed.contains($0) }.count
-
-        return GlassSection("Calendar", meta: "\(logged) of last \(days.count) days") {
+        GlassSection("Calendar") {
             GlassCard {
                 VStack(alignment: .leading, spacing: 12) {
                     ActivityHeatMap(

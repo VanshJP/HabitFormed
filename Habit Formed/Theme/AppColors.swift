@@ -29,26 +29,10 @@ enum AppColors {
     /// Muted steel blue. Informational badges only.
     static let info = Color(red: 0.357, green: 0.529, blue: 0.761) // #5B87C2
 
-    // MARK: - Progress ramp
-
-    /// Day completion ramp shared by the week strip, the progress ring and the
-    /// report, so "how much of today is done" wears one colour everywhere.
-    static func progressColor(for fraction: Double, accent: Color = brandBright) -> Color {
-        switch fraction {
-        case ..<0.001: return Color.white.opacity(0.35)
-        case ..<0.5:   return warning
-        case ..<1:     return accent
-        default:       return success
-        }
-    }
-
     // MARK: - Surfaces
 
     /// Recessed track behind any ring, meter, or progress capsule.
     static let meterTrack = Color.white.opacity(0.07)
-
-    /// Faint lift for placeholder surfaces.
-    static let surfaceLift = Color.white.opacity(0.03)
 
     /// Uniform hairline stroke around flat panels.
     static let cardStroke = Color.white.opacity(0.07)

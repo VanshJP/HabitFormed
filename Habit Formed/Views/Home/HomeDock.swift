@@ -1,48 +1,48 @@
 import SwiftUI
 
-/// The app's two pages.
+/// The app's two pages, side by side.
 enum HomePlace: Hashable {
     case today
-    case year
+    case goals
 }
 
-/// The bar both home pages rest on: which page, and Send, the app's one
-/// solid button, which sends whatever is on screen.
+/// The bar both home pages rest on: which page, and the app's one way to add
+/// anything.
 struct HomeDock: View {
     @Binding var place: HomePlace
-    let year: Int
-    /// False on a page with nothing on it, whose own button is the solid one.
-    let canSend: Bool
-    let onSend: () -> Void
+    let onAdd: () -> Void
 
     @Environment(\.glassAppearance) private var glassAppearance
-    @Namespace private var pill
 
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 0) {
                 segment("Today", .today)
-                segment(String(year), .year)
+                segment("Goals", .goals)
+            }
+            .background {
+                // One pill that travels, so it keeps pace with the pages.
+                GeometryReader { proxy in
+                    Capsule()
+                        .fill(.white.opacity(0.16))
+                        .frame(width: proxy.size.width / 2)
+                        .offset(x: place == .today ? 0 : proxy.size.width / 2)
+                }
             }
             .padding(4)
             .glassEffect(.regular.tint(glassAppearance.glassTint), in: .capsule)
             .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
 
-            Button {
-                onSend()
-            } label: {
-                Label("Send", systemImage: "square.and.arrow.up")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(canSend ? AppColors.inkOnLight : .white.opacity(0.4))
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 52)
-                    .background(Capsule().fill(canSend ? AppColors.solidWhite : .white.opacity(0.08)))
-                    .shadow(color: .black.opacity(canSend ? 0.28 : 0), radius: 10, y: 4)
+            Button(action: onAdd) {
+                Image(systemName: "plus")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(AppColors.inkOnLight)
+                    .frame(width: 52, height: 52)
+                    .background(Circle().fill(AppColors.solidWhite))
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
             }
             .buttonStyle(GlassPressStyle())
-            .disabled(!canSend)
-            .motion(AppMotion.settle, value: canSend)
-            .accessibilityLabel(place == .today ? "Send this day's report" : "Send your year")
+            .accessibilityLabel("Add a habit or goal")
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, AppLayout.pageHorizontal)
@@ -54,40 +54,15 @@ struct HomeDock: View {
         Button {
             guard place != value else { return }
             Haptics.selection()
-            withMotion(AppMotion.settle) { place = value }
+            withMotion(AppMotion.slide) { place = value }
         } label: {
             Text(title)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(.white.opacity(place == value ? 1 : 0.6))
                 .frame(maxWidth: .infinity, minHeight: AppLayout.minHitTarget)
-                .background {
-                    if place == value {
-                        Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "pill", in: pill)
-                    }
-                }
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(place == value ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
-extension View {
-    /// The zoom between Today and the year: the page left grows or shrinks
-    /// as it fades. It scales the page's content, never the scroll view,
-    /// whose container width would not settle under a transform.
-    func homeZoom(isShown: Bool, hiddenScale: CGFloat) -> some View {
-        modifier(HomeZoom(isShown: isShown, hiddenScale: hiddenScale))
-    }
-}
-
-private struct HomeZoom: ViewModifier {
-    let isShown: Bool
-    let hiddenScale: CGFloat
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content.scaleEffect(isShown || reduceMotion ? 1 : hiddenScale, anchor: .init(x: 0.5, y: 0.3))
     }
 }

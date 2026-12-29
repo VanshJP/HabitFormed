@@ -2,10 +2,10 @@ import AppIntents
 import SwiftUI
 import SwiftData
 
-/// Today, one of the two home pages: the month (the calendar and History
-/// are behind it), a week strip to jump between recent days (its rings are
-/// the day's progress), the habits as tiles or rows, each filled with its
-/// color once done, and any goal whose day is this week.
+/// Today, one of the two home pages: the day (yesterday, the calendar and
+/// History are behind it) with its progress under it, then any goal whose day
+/// is this week, and the habits as tiles or rows, each filled with its color
+/// once done.
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -19,28 +19,23 @@ struct ContentView: View {
 
     @Binding var selectedDate: Date
     let goals: [YearGoal]
-    /// Off while the year is showing, when this page waits small behind it.
+    /// Off while Goals is showing.
     var isShown = true
     /// While things are being added Health waits, then asks once for all of
     /// them.
     var isAdding = false
-    let onAdd: () -> Void
-    let onOpenDate: (YearGoal) -> Void
+    /// Opens the add box with words already in it.
+    let onStart: (String) -> Void
+    let onOpenGoals: (YearGoal) -> Void
     var onShareReport: (Date) -> Void = { _ in }
     var onShareWeek: () -> Void = {}
 
     @State private var openHabit: Habit?
     @State private var showHistory = false
-    /// Set by the calendar's History row, and pushed once it has closed.
-    @State private var opensHistory = false
     @State private var editingHabit: Habit?
     @State private var timerHabit: Habit?
     @State private var pendingDelete: Habit?
     @State private var pendingStop: Habit?
-    /// The last day the week strip shows; nil keeps it on today. Only the
-    /// calendar and "Today" move it, so tapping a strip day never slides the
-    /// strip under the finger.
-    @State private var stripAnchor: Date?
     @State private var showDatePicker = false
     @State private var showArrange = false
     @State private var undo: UndoLog?
@@ -85,32 +80,28 @@ struct ContentView: View {
     private var page: some View {
         let shown = habits.filter { $0.isActive(on: selectedDate) }
         let tracks = habits.map(\.track)
-        let week = DayLedger.summaries(endingOn: stripEnd, count: 7, tracks: tracks)
         let todayIsPerfect = DayLedger.summary(on: dayTracker.today, tracks: tracks).isPerfect
         let shownDay = selectedDate.startOfDay
         let doneIDs = Set(tracks.filter { $0.logDays.contains(shownDay) }.map(\.id))
 
         return PageScrollView {
             VStack(alignment: .leading, spacing: AppLayout.chapterSpacing) {
-                // The strip belongs to the header, so it sits close under it.
-                VStack(alignment: .leading, spacing: 16) {
-                    topBar
-                    if !habits.isEmpty {
-                        WeekStrip(summaries: week, selectedDate: $selectedDate)
-                    }
+                VStack(alignment: .leading, spacing: 8) {
+                    // The toast takes its place; the glass would show it.
+                    topBar.opacity(undo == nil ? 1 : 0)
+                    if isViewingToday, let next = DueGoals.next(goals, today: dayTracker.today) { nextGoal(next.goal, days: next.days) }
+                    dayBar(shown: shown, doneIDs: doneIDs)
                 }
+                if isViewingToday { DueGoals(goals: goals, today: dayTracker.today) }
 
                 if shown.isEmpty {
-                    EmptyStateCard(
-                        icon: "square.grid.2x2",
-                        title: goals.isEmpty ? "Start with one thing" : "Nothing daily yet",
-                        message: "Type a habit or a goal the way you'd say it. What you do often shows here, and everything fills your year.",
-                        buttonTitle: "Add something",
-                        buttonAction: onAdd
+                    StarterCard(
+                        title: goals.isEmpty ? "Start with one thing" : "What gets you there?",
+                        message: "Small things you do often live here. Slide one each time you do it",
+                        examples: ["Read 20 min", "Gym 3 times a week", "10k steps", "Meditate 10 min", "Water the plants every 3 days"],
+                        onStart: onStart
                     )
                 } else {
-                    // No title or count over the grid: the strip's ring is the
-                    // day's progress and its glass the day shown.
                     TodayHabitList(
                         habits: shown,
                         layout: TodayLayout(rawValue: layoutRaw) ?? .tiles,
@@ -123,7 +114,7 @@ struct ContentView: View {
                     if !isViewingToday {
                         Button {
                             Haptics.selection()
-                            backToToday()
+                            selectedDate = .now
                         } label: {
                             HeaderLinkLabel("Today", icon: "arrow.uturn.forward")
                         }
@@ -131,13 +122,8 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
-
-                if isViewingToday {
-                    DueGoals(goals: goals, today: dayTracker.today, onOpenDate: onOpenDate)
-                }
             }
             .pageContentInsets()
-            .homeZoom(isShown: isShown, hiddenScale: 0.4)
         }
         .refreshable { await refreshHealth() }
         .overlay {
@@ -154,8 +140,7 @@ struct ContentView: View {
             Haptics.celebrate()
             SoundEffects.perfectDay()
             celebration += 1
-            // The toast that followed the finishing log says so; Send, right
-            // under the grid, takes it from there.
+            // The toast that followed the finishing log says so.
             if var last = undo, last.wasLogged, last.day.isToday {
                 last.completesDay = true
                 undo = last
@@ -214,8 +199,8 @@ struct ContentView: View {
             }
             // Full height: iOS 26 floats a shorter sheet clear of the
             // screen's edges, and this one should rise from the bottom.
-            .sheet(isPresented: $showDatePicker, onDismiss: afterCalendar) {
-                DateBrowserSheet(selectedDate: $selectedDate) { opensHistory = true }
+            .sheet(isPresented: $showDatePicker) {
+                DateBrowserSheet(selectedDate: $selectedDate)
             }
             .sheet(isPresented: $showArrange) {
                 ArrangeHabitsSheet()
@@ -306,52 +291,38 @@ struct ContentView: View {
 
     // MARK: - Header
 
-    /// The month is the date control: tap it for the calendar. The week strip
-    /// under it does the day-to-day browsing, so there is no separate title.
     private var topBar: some View {
-        PageTopRow(onAdd: onAdd) {
-            Button {
-                Haptics.light()
-                showDatePicker = true
-            } label: {
-                PageTopTitle(text: monthTitle)
-            }
-            .buttonStyle(GlassPressStyle())
-            .accessibilityLabel("\(monthTitle), pick a date or open History")
+        PageTopRow(shareLabel: "Send this day's report", canShare: !habits.isEmpty, onShare: { onShareReport(selectedDate) }) {
+            DayTitle(selectedDate: $selectedDate, today: dayTracker.today, onPickDay: { showDatePicker = true }, onHistory: { showHistory = true })
         }
     }
 
-    /// "October", or "October 2025" outside the current year.
-    private var monthTitle: String {
-        let sameYear = Calendar.current.isDate(selectedDate, equalTo: dayTracker.today, toGranularity: .year)
-        return sameYear
-            ? selectedDate.formatted(.dateTime.month(.wide))
-            : selectedDate.formatted(.dateTime.month(.wide).year())
+    /// What all this is for: the days left to the next goal with one.
+    private func nextGoal(_ goal: YearGoal, days: Int) -> some View {
+        Button {
+            Haptics.selection()
+            onOpenGoals(goal)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: goal.symbol).foregroundStyle(goal.color.glyphTone)
+                Text("\(days) days to \(goal.title)").foregroundStyle(.secondary)
+            }
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, -8)
+        .accessibilityHint("Opens Goals")
     }
 
-    private var stripEnd: Date {
-        stripAnchor ?? dayTracker.today
-    }
-
-    private func afterCalendar() {
-        anchorStrip()
-        guard opensHistory else { return }
-        opensHistory = false
-        showHistory = true
-    }
-
-    /// After the calendar closes: keep the strip on this week when the picked
-    /// day is in it, otherwise move it back so the picked day sits inside.
-    private func anchorStrip() {
-        let today = dayTracker.today
-        let selected = selectedDate.startOfDay
-        stripAnchor = selected < today.adding(days: -6) ? min(today, selected.adding(days: 3)) : nil
-    }
-
-    /// Lands at once, like a strip tap; the strip's glass glides on its own.
-    private func backToToday() {
-        selectedDate = .now
-        stripAnchor = nil
+    @ViewBuilder
+    private func dayBar(shown: [Habit], doneIDs: Set<UUID>) -> some View {
+        let summary = DayLedger.summary(on: selectedDate, tracks: habits.map(\.track))
+        if summary.expected > 0 {
+            DayBar(done: shown.filter { doneIDs.contains($0.id) }.map(\.color), expected: summary.expected)
+                .padding(.top, 4)
+        }
     }
 
     // MARK: - Reminder signature
@@ -466,8 +437,8 @@ struct UndoLog: Equatable {
         wasLogged ? "checkmark.circle.fill" : "arrow.uturn.backward.circle.fill"
     }
 
-    /// The habit's color, or green once the day is perfect, as the week
-    /// strip's ring closes.
+    /// The habit's color, or green once the day is perfect, as on
+    /// its card.
     var tint: Color { completesDay ? AppColors.success : color }
 
     var message: String {
@@ -481,7 +452,7 @@ struct UndoLog: Equatable {
     @Previewable @State var day = Date.now
     let notifications = NotificationService()
     return NavigationStack {
-        ContentView(selectedDate: $day, goals: [], onAdd: {}, onOpenDate: { _ in })
+        ContentView(selectedDate: $day, goals: [], onStart: { _ in }, onOpenGoals: { _ in })
             .background { AppBackground() }
     }
     .modelContainer(for: [Habit.self, HabitCompletion.self, YearGoal.self, GoalEntry.self], inMemory: true)

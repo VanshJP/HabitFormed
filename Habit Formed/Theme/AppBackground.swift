@@ -9,6 +9,7 @@ struct AppBackground: View {
     var style: Style = .primary
 
     @Environment(\.appCanvas) private var canvas
+    @Environment(\.dayPart) private var dayPart
 
     enum Style {
         /// Default: deep navy with soft teal light.
@@ -20,7 +21,7 @@ struct AppBackground: View {
     }
 
     var body: some View {
-        CanvasLookView(look: canvas.look, mood: .ambient, tone: style)
+        CanvasLookView(look: canvas.look(at: dayPart), mood: .ambient, tone: style)
             .ignoresSafeArea()
     }
 }

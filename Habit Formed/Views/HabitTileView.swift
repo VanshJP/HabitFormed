@@ -23,7 +23,7 @@ struct HabitTileView: View {
     /// Logged on the day shown, the ledger's `.done`, handed down from the
     /// page's tracks so a tile never scans its logs: the fill, the white
     /// glyph, the featured tint and the spoken state all follow it, so a
-    /// tile agrees with the week strip's ring and its own pill.
+    /// tile agrees with the day's bar and its own pill.
     /// A weekly habit's week is the status line's to say.
     let isDone: Bool
     let actions: HabitActions
@@ -148,7 +148,8 @@ struct HabitTileView: View {
         } else {
             switch habit.trackKind {
             case .health: healthProgressView
-            case .timer: timerRow
+            // Done, a timer's pill is the slide's, so every tile ends alike.
+            case .timer: if isDone { manualSlide } else { timerRow }
             case .manual: manualSlide
             }
         }
@@ -202,21 +203,20 @@ struct HabitTileView: View {
                     .symbolEffect(.variableColor.iterative, isActive: timerIsActiveForThisHabit && timerCenter.isRunning)
                     .symbolSwap(timerIcon)
                     .frame(width: SlideToLogTrack.knobSize, height: SlideToLogTrack.knobSize)
-                    .background(Circle().fill(habit.color.mix(with: .white, by: 0.22)).opacity(isDone ? 0 : 1))
+                    .background(Circle().fill(habit.color.mix(with: .white, by: 0.22)))
                 Text(timerLabel)
                     .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white.opacity(isDone ? 1 : 0.7))
+                    .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.trailing, SlideToLogTrack.knobSize * 0.4)
             }
             .padding(.horizontal, SlideToLogTrack.inset)
             .frame(maxWidth: .infinity, minHeight: SlideToLogTrack.trackHeight)
-            .background(Capsule().fill(Color.white.opacity(isDone ? 0 : 0.08)))
+            .background(Capsule().fill(Color.white.opacity(0.08)))
             .contentShape(Capsule())
         }
         .buttonStyle(GlassPressStyle())
-        .disabled(habit.isCompletedToday)
         .accessibilityLabel(timerIsActiveForThisHabit ? "Open timer" : "Start \(habit.timerDurationSeconds / 60) minute timer")
         // Inside-out gesture priority: this absorbs the long press before
         // the tile's context menu can claim it.
@@ -230,13 +230,11 @@ struct HabitTileView: View {
     private var timerIsActiveForThisHabit: Bool { timerCenter.habitID == habit.id }
 
     private var timerIcon: String {
-        if habit.isCompletedToday { return "checkmark" }
         if !timerIsActiveForThisHabit { return "play.fill" }
         return timerCenter.isRunning ? "waveform" : "pause.fill"
     }
 
     private var timerLabel: String {
-        if habit.isCompletedToday { return loggedLabel ?? "Done" }
         if timerIsActiveForThisHabit {
             let s = timerCenter.remainingSeconds
             return String(format: "%d:%02d", s / 60, s % 60)

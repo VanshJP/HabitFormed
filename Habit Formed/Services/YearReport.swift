@@ -60,8 +60,8 @@ nonisolated struct YearReport: Sendable, Hashable {
     let bestRun: Int
     let bestMonth: Highlight?
     let bestWeekday: Highlight?
-    /// The year's squares, less the ones left out.
-    var board: [BoardItem] = []
+    /// The year's goals and habits, less the ones left out.
+    var plan: YearPlan?
 
     /// Works out the months, the best run and the highlights from `days`,
     /// which start on January 1.
@@ -225,7 +225,7 @@ enum YearReportBuilder {
     ///   - end: the report's last day, usually today. The year is the one it
     ///     falls in, from January 1.
     ///   - hidden: habits the person keeps off their cards.
-    ///   - goals: every goal; the year's own become its board with the habits.
+    ///   - goals: every goal; the year's own become its tree with the habits.
     static func build(habits: [Habit], goals: [YearGoal] = [], ending end: Date, name: String, hidden: Set<UUID>) -> YearReport {
         let calendar = Calendar.current
         let end = end.startOfDay
@@ -271,8 +271,8 @@ enum YearReportBuilder {
             days: days,
             rows: ranked.map { $0.element }
         )
-        report.board = BoardBuilder.items(year: year, goals: goals, habits: habits, today: today)
-            .filter { !hidden.contains($0.id) }
+        let plan = YearPlanBuilder.plan(year: year, goals: goals, habits: habits, today: today)
+        report.plan = YearPlan(year: year, items: plan.items.filter { !hidden.contains($0.id) })
         return report
     }
 

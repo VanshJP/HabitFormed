@@ -18,8 +18,8 @@ struct ReportMinimal: View {
         let split = (shown.count + 1) / 2
 
         VStack(alignment: .leading, spacing: 16) {
-            // Figures have no descenders, so the label tucks up under them.
-            VStack(alignment: .leading, spacing: -10) {
+            // The label tucks up under the figures, as far as the slash allows.
+            VStack(alignment: .leading, spacing: -1) {
                 Text(report.countText)
                     .font(.system(size: 96, weight: .bold, design: options.font.numerals).monospacedDigit())
                     .foregroundStyle(palette.ink)

@@ -100,14 +100,16 @@ struct HabitRowView: View {
     // MARK: - Trailing
 
     /// The short slide, rather than one of the wider controls. Every past
-    /// day gets it, as on a tile.
+    /// day gets it, and a timer that is done, as on a tile.
     private var usesSlide: Bool {
-        isPastDay || (habit.trackKind == .manual && habit.restingDaysLeft == nil)
+        isPastDay || isTimerDone || (habit.trackKind == .manual && habit.restingDaysLeft == nil)
     }
+
+    private var isTimerDone: Bool { habit.trackKind == .timer && isDone }
 
     @ViewBuilder
     private var trailing: some View {
-        if isPastDay {
+        if isPastDay || isTimerDone {
             SlideToLogTrack(accent: habit.color, isLogged: isDone, progress: $fill, isSliding: $isSliding, showsLabel: false) {
                 actions.togglePastDay()
             }

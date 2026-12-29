@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Facts
 
-/// What a goal's square is worked out from, as plain values.
+/// What a goal's progress is worked out from, as plain values.
 nonisolated struct GoalFacts: Sendable {
     var kind: GoalKind
     /// Where a number to reach started from; nil until it is known.
@@ -34,7 +34,7 @@ nonisolated enum GoalPace: Hashable, Sendable {
 
 // MARK: - Goal Math
 
-/// Fill and pace for one square. Pure, so `Scripts/check-goal-math.sh` can
+/// Progress and pace for one goal. Pure, so `Scripts/check-goal-math.sh` can
 /// run it.
 nonisolated enum GoalMath {
     /// January 1 of `year` up to January 1 of the next.
@@ -55,7 +55,7 @@ nonisolated enum GoalMath {
         return clamp(Double(days(from: goal.from, to: today, calendar: calendar)) / Double(total))
     }
 
-    /// How full the square is, 0...1.
+    /// How far along it is, 0...1.
     static func fill(_ goal: GoalFacts, today: Date, calendar: Calendar = .current) -> Double {
         if goal.isDone { return 1 }
         switch goal.kind {
@@ -109,7 +109,7 @@ nonisolated enum GoalMath {
 
     // MARK: - Habits
 
-    /// The share of a year's asks that fills a habit's square: eight in ten,
+    /// The share of a year's asks that makes a habit's year: eight in ten,
     /// so a missed day never puts the year out of reach.
     static let keptShare = 0.8
 
@@ -162,68 +162,5 @@ nonisolated enum GoalMath {
 
     private static func clamp(_ value: Double) -> Double {
         value.isFinite ? min(max(value, 0), 1) : 0
-    }
-}
-
-// MARK: - Board Shape
-
-/// The board for any number of goals: a square that grows with them, two by
-/// two up to five by five, always with a place left for the next one. Five by
-/// five keeps its middle free, as a bingo card does, until a 25th goal needs
-/// it; past that, rows of five go on.
-nonisolated struct BoardShape: Equatable, Sendable {
-    let columns: Int
-    /// The goal in each place, reading order; nil is an empty place.
-    let places: [Int?]
-
-    init(count: Int) {
-        let side = [3: 2, 8: 3, 15: 4].filter { count <= $0.key }.min { $0.key < $1.key }?.value ?? 5
-        columns = side
-        guard side == 5 else {
-            places = (0..<side * side).map { $0 < count ? $0 : nil }
-            return
-        }
-        if count <= 24 {
-            places = (0..<25).map { place in
-                guard place != Self.middle else { return nil }
-                let index = place > Self.middle ? place - 1 : place
-                return index < count ? index : nil
-            }
-        } else {
-            let rows = (count + 4) / 5
-            places = (0..<rows * 5).map { $0 < count ? $0 : nil }
-        }
-    }
-
-    static let middle = 12
-
-    /// The full bingo card: 24 goals round a free middle, or 25.
-    var isCard: Bool { columns == 5 && places.count == 25 && places.enumerated().allSatisfy { $1 != nil || $0 == Self.middle } }
-
-    /// The first empty place, where the next goal goes.
-    var nextPlace: Int? {
-        places.indices.first { places[$0] == nil && !(columns == 5 && $0 == Self.middle) }
-            ?? places.firstIndex(of: nil)
-    }
-
-    /// Every row, column and diagonal of a full card.
-    static let lines: [[Int]] = {
-        let five = Array(0..<5)
-        return five.map { row in five.map { row * 5 + $0 } }
-            + five.map { column in five.map { $0 * 5 + column } }
-            + [five.map { $0 * 6 }, five.map { ($0 + 1) * 4 }]
-    }()
-
-    /// Lines finished, and the first one a single square away.
-    func lines(done: (Int) -> Bool) -> (made: [[Int]], near: (line: [Int], missing: Int)?) {
-        guard isCard else { return ([], nil) }
-        let isDone = places.map { $0.map(done) ?? true }
-        let made = Self.lines.filter { line in line.allSatisfy { isDone[$0] } }
-        var near: (line: [Int], missing: Int)?
-        for line in Self.lines {
-            let open = line.filter { !isDone[$0] }
-            if open.count == 1 { near = (line, open[0]); break }
-        }
-        return (made, near)
     }
 }

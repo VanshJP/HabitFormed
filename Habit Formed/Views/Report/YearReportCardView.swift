@@ -19,8 +19,9 @@ struct YearReportCardView: View {
     private var palette: ReportPalette { ReportPalette(options: options) }
 
     var body: some View {
-        if options.yearLayout == .board {
-            BoardCardView(report: report, options: options)
+        // A year with no goals has only its days to show.
+        if options.yearLayout == .goals, let plan = report.plan, plan.hasGoals {
+            GoalsCardView(report: report, plan: plan, options: options)
         } else {
             days
         }

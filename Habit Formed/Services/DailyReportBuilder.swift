@@ -119,7 +119,7 @@ enum DailyReportBuilder {
 
         switch habit.frequency {
         case .weekly:
-            return "\(track.weekCount(through: day))/\(habit.weeklyTarget) this week"
+            return "\(track.weekCount(through: day)) of \(habit.weeklyTarget) this week"
         case .interval:
             switch status {
             case .open: return "Due today"

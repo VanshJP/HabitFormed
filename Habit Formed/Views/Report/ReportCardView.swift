@@ -294,7 +294,7 @@ extension DailyReport {
                 item("Practice piano", "pianokeys", "#8C5C84", .done, "30 min", 5, at: 13),
                 item("10k steps", "figure.walk", "#2BA8A8", .done, "11.2k of 10k steps", 3, at: 18),
                 item("Meditate", "brain.head.profile", "#739F80", .open, "10 min", 0),
-                item("Workout", "dumbbell.fill", "#BF7866", .flexible, "2/4 this week", 2),
+                item("Workout", "dumbbell.fill", "#BF7866", .flexible, "2 of 4 this week", 2),
             ],
             done: 3,
             expected: 4,

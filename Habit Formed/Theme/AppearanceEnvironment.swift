@@ -45,7 +45,7 @@ private struct GlassAppearanceKey: EnvironmentKey {
 }
 
 private struct AppCanvasKey: EnvironmentKey {
-    static let defaultValue: AppCanvas = .classic
+    static let defaultValue: AppCanvas = .standard
 }
 
 private struct IsOnGlassKey: EnvironmentKey {

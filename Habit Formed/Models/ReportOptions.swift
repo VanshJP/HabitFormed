@@ -95,11 +95,11 @@ nonisolated enum ReportScope: String, CaseIterable, Identifiable, Sendable {
 
 // MARK: - Year Layout
 
-/// What the year card draws: its board, or its days. Persisted by raw value
+/// What the year card draws: its goals, or its days. Persisted by raw value
 /// (`AppPreferences.reportYearLayout`).
 nonisolated enum YearLayout: String, CaseIterable, Identifiable, Sendable {
-    /// The year's goals and habits as squares, filled as far as each has got.
-    case board
+    /// The year's goals as the trees they are on the Goals page.
+    case goals = "board"
     /// A row per month, a square per day: the year in pixels.
     case pixels
     /// Twelve small month calendars, four to a row.
@@ -109,7 +109,7 @@ nonisolated enum YearLayout: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .board: return "Board"
+        case .goals: return "Goals"
         case .pixels: return "Pixels"
         case .months: return "Months"
         }
@@ -317,7 +317,7 @@ nonisolated struct ReportOptions: Sendable, Hashable {
     /// The app's look, which `.app` paints.
     var appLook: CanvasLook = .classic
     var layout: ReportLayout = .list
-    var yearLayout: YearLayout = .board
+    var yearLayout: YearLayout = .goals
     var ring: ReportRing = .big
     /// A palette colour's hex for the ring, mark and note bar, or empty to
     /// follow the theme's own accent.

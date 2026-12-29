@@ -2,12 +2,13 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// A goal for one year: a square on its board. How it is measured is read
-/// from its name when it is made (`GoalGuess`), never asked for.
+/// A goal for one year, or a step toward one: which it is depends only on
+/// whether another goal holds it. How it is measured is read from its name
+/// when it is made (`GoalGuess`), never asked for.
 @Model
 final class YearGoal {
     var id: UUID = UUID()
-    /// The year whose board it is on.
+    /// The year it is planned for.
     var year: Int = 0
     var title: String = ""
     var symbol: String = "flag.fill"
@@ -29,9 +30,13 @@ final class YearGoal {
     /// The habits that feed it, comma-joined ids. A run is kept by the first.
     @Attribute(originalName: "linkedHabitIDsRaw")
     var habitIDsRaw: String = ""
-    /// The goals stacked under it, the ones that lead to its day.
+    /// The goals under it, the steps that lead to it, in order.
     @Attribute(originalName: "supportingGoalIDsRaw")
     var stackIDsRaw: String = ""
+    /// Its place among the year's goals, for one that is not a step.
+    var sortOrder: Int = 0
+    /// Its steps are folded away on the Goals page.
+    var isFolded: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \GoalEntry.goal)
     var entries: [GoalEntry]? = []
@@ -69,13 +74,16 @@ final class YearGoal {
         raw.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
     }
 
-    /// Newest first.
-    var logs: [GoalEntry] { (entries ?? []).sorted { $0.date > $1.date } }
+    /// The numbers logged, newest first.
+    var logs: [GoalEntry] { journal.filter { !$0.isNote } }
+
+    /// Everything written down about it, numbers and notes, newest first.
+    var journal: [GoalEntry] { (entries ?? []).sorted { $0.date > $1.date } }
 
     // MARK: - Facts
 
-    /// What its square is worked out from. `parentDate` is the day of the
-    /// goal it is stacked under, `run` the longest run of its habit.
+    /// What it is worked out from. `parentDate` is the nearest day above it on
+    /// its tree, `run` the longest run of its habit.
     func facts(today: Date, parentDate: Date?, run: Int) -> GoalFacts {
         let bounds = GoalMath.yearInterval(year)
         let logs = logs
@@ -93,12 +101,12 @@ final class YearGoal {
         case .reach:
             facts.start = logs.last?.value
             facts.current = logs.first?.value ?? 0
-            // Being ready by the day it leads to is the point of stacking a
-            // number under it; a year's count keeps its year.
+            // A number kept as a step is for the day it leads to; a year's
+            // count keeps its year.
             facts.until = targetDate ?? parentDate ?? bounds.end
             facts.from = max(bounds.start, (logs.last?.date ?? createdAt).startOfDay)
             // The first reading is where it starts. Once reached it stays
-            // reached, so a square never empties again.
+            // reached, so it never empties again.
             if let start = facts.start {
                 let isDown = start > targetValue
                 facts.isDone = logs.contains { isDown ? $0.value <= targetValue : $0.value >= targetValue }
@@ -122,6 +130,15 @@ final class YearGoal {
         context.insert(entry)
         try? context.save()
         return entry
+    }
+
+    /// Writes down what worked, or anything else worth keeping.
+    func note(_ text: String, in context: ModelContext) {
+        let entry = GoalEntry(value: 0, goal: self)
+        entry.note = text
+        entry.isNote = true
+        context.insert(entry)
+        try? context.save()
     }
 
     func setDone(_ done: Bool, in context: ModelContext) {

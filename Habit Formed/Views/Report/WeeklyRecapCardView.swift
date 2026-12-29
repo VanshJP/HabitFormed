@@ -68,7 +68,7 @@ struct WeeklyRecapCardView: View {
                 headline("Longest run", longest.value, longest.title)
             }
             if let climber = recap.climber {
-                headline("Climbed most", "\(climber.value) logs", climber.title)
+                headline("Climbed most", climber.value == "+1" ? "+1 log" : "\(climber.value) logs", climber.title)
             }
         }
     }

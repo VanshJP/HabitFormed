@@ -40,6 +40,9 @@ struct GlassButtonLabel: View {
         Image(systemName: icon)
             .font(.system(size: size.iconSize, weight: .semibold))
             .symbolSwap(icon)
+            // The words set the height, so buttons side by side match whatever
+            // their glyphs.
+            .frame(height: size.iconSize)
     }
 
     private var foregroundColor: Color {

@@ -4,8 +4,10 @@ Guidance for Claude Code (and other AI agents) working in this repo.
 
 ## Project
 
-**Habit Formed**: a minimalist, gesture-driven iOS app for habits and the
-year's goals, one page each: Today and the board. Its look
+**Habit Formed**: a gesture-driven iOS app for the year's goals and the
+habits that get you there, one page each: Today and Goals. It is a yearly
+planner that asks for as little thought as possible: simple means low
+cognitive load, not bare. Its look
 is SpeakUp's design system, ported (deep-navy canvas, Liquid Glass plates,
 colour only in data and identity, one loud CTA per screen). Inspired
 functionally by the Streaks app: a small grid of tiles, each representing one
@@ -59,34 +61,40 @@ the one sanctioned `pbxproj` edit for files.
 ```
 Habit Formed/
 ├── Habit_FormedApp.swift     # App entry: ModelContainer (Habit, HabitCompletion, YearGoal, GoalEntry) + services
-├── ContentView.swift         # Today: month control, week strip, the habits, goals due, undo toast
+├── ContentView.swift         # Today: day menu, day bar, the habits, goals due, undo toast
 ├── Models/                   # Habit, HabitCompletion, DayLedger, ReminderTiming, ReminderSuggestion,
 │                             #   HabitGuess, ReportOptions (+ ReportTheme, ReportScope, ReportLayout, YearLayout),
-│                             #   and the year: YearGoal, GoalEntry, GoalKind, GoalMath (+ BoardShape), GoalGuess
-│                             #   (+ Shapes), GoalCoach, GoalMaker, BoardItem (+ BoardBuilder), YearFocus;
+│                             #   and the year: YearGoal, GoalEntry, GoalKind, GoalMath, GoalGuess (+ Shapes),
+│                             #   GoalCoach, GoalMaker, GoalTree, GoalItem, YearPlan (+ Builder), GoalMover;
 │                             #   AccountabilityGroup
 ├── Services/                 # HealthKit, notifications, timer, widget sync, day, week (WeeklyRecap) and
 │                             #   year (YearReport) builders, renderer (+ ReportPosterView), share, Messages,
-│                             #   HabitInsights, OnDeviceModel, ReportHeadline, HealthKitService+Goals, ContactPicker
+│                             #   HabitInsights, OnDeviceModel, ReportHeadline, HealthKitService+Goals, ContactPicker,
+│                             #   PhotoSaver
 ├── Intents/                  # Siri: HabitEntity, LogHabitTodayIntent, AddHabitIntent, TodayStatusIntent,
 │                             #   HabitShortcuts
 ├── Theme/                    # Ported SpeakUp tokens: AppColors, AppLayout, AppType, AppMotion,
-│                             #   GlassStyles, AppBackground, AppCanvas, CanvasLook, AppearanceEnvironment
+│                             #   GlassStyles, AppBackground, AppCanvas, CanvasLook, CanvasScene, AppearanceEnvironment
 ├── Extensions/               # Haptics, Date helpers (streak math, trailing days)
 └── Views/
     ├── Components/           # Ported SpeakUp components (GlassCard, GlassButton, PageTitle, ...) and the
-│                             #   app's own: Panel, Chips (ChoiceChip, ToggleChip), SwatchRail
-    ├── Home/                 # HomeView (both home pages, the pinch, the add box), HomeDock, PageTopRow
-    ├── Today/                # WeekStrip, TodayHabitList, DateBrowserSheet, ArrangeHabitsSheet, DueGoals
-    ├── Year/                 # YearPage, YearEmptyView, MonthStrip, BoardGrid, BoardCell, YearFocusView, GoalSheet (+ GoalHero,
-    │                         #   GoalLogControl, AmountStepper, GoalPlanSection, StackPicker, GoalLogList)
+│                             #   app's own: Panel, Chips (ChoiceChip, ToggleChip), SwatchRail, StarterCard,
+│                             #   HoldAndDrag, KeepsInView
+    ├── Home/                 # HomeView (both home pages side by side, the add box), HomeBackdrop, HomeDock,
+    │                         #   PageTopRow, PageTopTitle
+    ├── Today/                # DayTitle, DayBar, TodayHabitList, DateBrowserSheet, ArrangeHabitsSheet, DueGoals
+    ├── Goals/                # GoalsPage (+ Dragging), GoalsTitle, GoalsEmptyView, LooseHabits
+    │   ├── Tree/             # TreeLayout, GoalTrees, GoalTreeRow (GoalCrown, GoalStepRow, GoalNode, GoalClimb),
+    │   │                     #   GoalDrag (+ Overlay), GoalUndo
+    │   └── Sheet/            # GoalSheet, GoalDetail (GoalHero, GoalLogControl, AmountStepper, GoalSteps,
+    │                         #   GoalPlanSection, GoalJournal)
     ├── Add/                  # AddPanel (+ Parts): the one box that makes habits and goals
     ├── AddHabit/             # EditHabitView, HabitDraft, form sections (look, how you log it, how often),
     │                         #   HabitReminderSection, asked as plain questions with chips
     ├── History/              # HistoryHero, PatternsSection, ConsistencyHeatMap (+ legend), DayRow
     ├── Report/               # ReportSheet (Day, Week, Year; the send page or the studio), ReportSheetFields,
     │                         #   ReportSheetParts (preview, stage, thumbnail), ReportSheetControls (scope picker,
-    │                         #   theme row, edit button, send bar), ReportStudio (+ ReportLayoutTools,
+    │                         #   theme row, edit button), ReportSendBar, ReportStudio (+ ReportLayoutTools,
     │                         #   ReportCardTools: Content and Style), MacroFieldsRow,
     │                         #   ReportCardChrome (palette, header, note, regions, ground),
     │                         #   ReportCardView (+ ReportCardLayouts: Grid, Focus; ReportLedger, ReportTimeline,
@@ -94,9 +102,9 @@ Habit Formed/
     │                         #   ReportRingLayouts: the day ring, Rings, Orbit; ReportSundial (+ Key), ReportGarden,
     │                         #   and the ones with a look of their own: ReportFrontPage, ReportReceipt,
     │                         #   ReportPunchCard, ReportConstellation, ReportStamps),
-    │                         #   WeeklyRecapCardView (+ Grid), YearReportCardView (+ BoardCardView, YearReportDays,
+    │                         #   WeeklyRecapCardView (+ Grid), YearReportCardView (+ GoalsCardView, YearReportDays,
     │                         #   YearReportHabits)
-    ├── Settings/             # SettingsView, LayoutPicker (tiles and rows as `SketchPicker` pictures),
+    ├── Settings/             # SettingsView, LayoutPicker (tiles and rows as `SketchPicker` pictures), CanvasPicker,
     │                         #   AccountabilityGroupsSheet, AccountabilityGroupEditor, MemberRow
     ├── RootView.swift        # One NavigationStack (no tab bar), mini timer banner, timer and report sheets
     ├── HabitTileView.swift   # One grid tile
@@ -105,6 +113,7 @@ Habit Formed/
     ├── HabitStatusLine.swift # Streak and schedule line, shared by tiles and rows
     ├── HabitDetailView.swift # Per-habit page: streak hero, tappable history calendar, log + note, recent logs;
     │                         #   Edit and Delete in its top bar's More menu
+    ├── HabitGoalLink.swift   # The goal a habit leads to, on its page
     ├── HabitHealthReading.swift # A health habit's reading on its page, where the log button would be
     ├── HistoryView.swift     # One page: hero, patterns, 12-week map, streaks, days that open in place
     ├── TimerView.swift       # Per-habit countdown session (auto-logs on finish)
@@ -124,18 +133,20 @@ Habit Formed Widget/          # Widget extension (see the membership note above)
 
 ## Interaction model
 
-The app is two pages, Today and the year, and one box that adds to both.
+The app is two pages, Today and Goals, and one box that adds to both.
 `RootView` hosts one `NavigationStack` with `HomeView` as its root and no tab
-bar. `HomeView` keeps both pages alive in one place and moves between them
-with a zoom: `HomeDock`'s switch, or a pinch (in to the year, out to today).
-The dock's other half is **Send**, the app's one solid button on these pages:
-the day shown on Today, the board on the year. A running timer's banner sits
+bar. `HomeView` keeps both pages alive side by side (`HomePages`) and slides
+between them, following the dock's pill; under Reduce Motion they fade.
+`HomeDock` is that switch and the plus, the app's one solid button on these
+pages and its only way in to adding. It is a `safeAreaBar`, so pages blur
+softly under it. A running timer's banner sits
 under the dock; every page clears it through `\.timerBannerHeight`, since the
 root's safe area does not reach inside the stack (`pageTopBar` does it for
 pushed pages). Both pages share
-`PageTopRow`: what you are looking at as the title (the month, the year),
-then add (+) and Settings (gear). Zoom only the content inside a
-`PageScrollView` (`homeZoom`), never the scroll view itself, which hangs.
+`PageTopRow`: what you are looking at as the title (the day, "Goals 2027"),
+always a menu to the others, then one capsule with Send (the day shown on
+Today, the year on Goals) and Settings. Behind both stands `HomeBackdrop`,
+which holds still while pages scroll.
 History, Settings, a habit's page and Edit habit are pushed. No page shows
 the system bar:
 pushed from a bar-less Today it animated in on its own track, its back
@@ -148,29 +159,23 @@ that starts on a sideways rail scrolls the rail). A page with something to
 lose passes `back:` (the edit page while it has changes): back asks
 first and swiping back is off.
 
-- **Today**: `ContentView`. No page title: the top row is the month
-  ("October ⌄" in `.title` bold, as big as fits beside the capsule, its
-  chevron in the look's accent; it opens the calendar, with History under
-  it). The
+- **Today**: `ContentView`. The title is the day shown (`DayTitle`: "Today",
+  "Yesterday", "Sat, Dec 26"), as big as fits beside the capsule, its chevron
+  in the look's accent; its menu has yesterday, the calendar and History. The
   calendar is a full-height sheet (a shorter one floats off the screen's
-  edges on iOS 26). Right under it the `WeekStrip` is the date control: one
-  row of 7 rings drawn on the canvas, each holding its weekday and date and
-  filling as that day's habits are logged (closed and green on a perfect
-  day). The selected day sits on a soft circle of glass, never solid
-  white: one circle under the row that glides to the day tapped
-  (`AppMotion.slide`; a glass container would draw it over the letters),
-  while the grid lands on the new day at once. Strip taps only change the selected day; the strip itself moves
-  only when the calendar picks an older day (`stripAnchor`). The habits
-  follow with no title or count over them: the strip's ring is the day's
-  progress, said once. Under the grid sits a "Today" link while browsing
-  another day.
+  edges on iOS 26). Under it at most one quiet line, the days left to the
+  next goal with a day ("126 days to Half marathon", `DueGoals.next`, a tap
+  goes to its year), then the `DayBar`: a piece for each habit the day asks
+  for, in that habit's color once done, so a perfect day is one bar of every
+  color. That is the day's progress, said once; no count stands beside it.
+  Under the grid sits a "Today" link while browsing another day.
   Every habit shows, as tiles or rows (`TodayLayout`, picked
   in Settings), and each stays in place: **done is the tile or row filled
   with its habit's color** (`CompletionFill`), so a finished day is a grid
   of filled squares and needs no other line to say so. Done means logged on
   the day shown, the ledger's `.done`, and one `isDone` drives the fill,
   the white glyph, the featured tint and the spoken state, so a tile always
-  agrees with the week strip's ring and its own pill; a weekly
+  agrees with the day's bar and its own pill; a weekly
   habit's week is its status line's to say ("2 of 3 this week").
   A tile is a watermark: its glyph at 104pt running off the top trailing
   corner (`glyphTone` at 12%, white at 12% on the fill), the name and the
@@ -187,22 +192,30 @@ first and swiping back is off.
   slide's pill plus the row's 10pt inset, so the two curves nest, and its
   short slide has no words (a tile's says "Slide to log").
   Goals reach Today by themselves (`DueGoals`): a one-time goal within a
-  week of its day is a slide row, and the next key date is one line that
-  opens its month ("138 days to Half marathon").
-- **The year**: `YearPage`, a board with a square for each goal and each
-  habit (`BoardGrid`, `BoardCell`; sizes from `BoardShape`: 2 by 2 up to
-  5 by 5, then more rows). A square fills from the bottom in its color, half
-  strength until done; a tick on its edge is where an even pace would be.
-  Roomy squares also say how they stand ("2 books behind"). A full row,
-  column or diagonal is a line, and one goal short of a line is hinted at
-  under the board. `MonthStrip` rings the months with key dates; a tap lights
-  that date's square and the ones stacked under it. Under the board
-  `YearFocusView` says one thing (`YearFocus`): days to the next key date and
-  how what leads to it stands, or how many are done. The title's menu goes to
-  other years, and an empty year offers to bring over what was left open. A
-  goal opens `GoalSheet` (half height, so its square stays in view); a habit
-  opens its page.
-- **History**: `HistoryView`, pushed from the month's calendar, one page with no picker. `HistoryHero` is
+  week of its day is a slide row over the habits.
+- **Goals**: `GoalsPage`, the year's goals as trees. A goal with steps is a
+  card (`GoalCrown`) with its number and `GoalClimb`, the way up to its day:
+  color as far as it has got, a tick for today, a dot for each dated step.
+  Its steps hang under it on branches (`GoalStepRow`, lines from
+  `TreeLayout` and `BranchShape`), theirs under them, and habits that feed a
+  goal are leaves with a square node. A goal with no steps is a plain row on
+  its own card. The step to do now says "Next". The chevron folds a goal
+  (`isFolded`). Habits no goal holds are chips at the foot (`LooseHabits`).
+  Tap a circle to check a step off, tap a goal to open `GoalSheet` (half
+  height, so its tree stays in view), tap a habit for its page. **Hold and
+  drag** moves anything (`HoldAndDrag` on the whole page, `GoalDrag`): onto a
+  goal to become its step, between top goals to reorder, or off its goal on
+  the capsule that takes the dock's place. Nothing on the page moves until
+  it is let go, so targets stay where they were aimed at; the page scrolls at
+  its edges. A drop never counts as a tap (`GoalDrag.hidesTap`). Every move
+  can be undone from the toast (`GoalUndo`). The
+  title's year opens the other years; an empty year is a `StarterCard` and
+  offers what last year left open.
+- **A goal's sheet**: `GoalDetail`: the number and climb, the one way to log
+  it, Steps (type the next one, read like the add box), its day and the goal
+  it leads to (what a drag does, without dragging), and "What worked", one
+  journal of notes and numbers. A step opens inside the same sheet.
+- **History**: `HistoryView`, pushed from the day's menu, one page with no picker. `HistoryHero` is
   the perfect-day streak as one big number, with the best and the last
   seven days under it and a "Weekly recap" button. Then "Patterns" (up to three
   lines `HabitInsights` found in the last eight weeks, plus an Apple
@@ -215,7 +228,8 @@ first and swiping back is off.
   arrange, log sound, the Siri phrase with one of your habits), Reports
   (Report style, which holds your name too, daily reminder with its time,
   weekly recap)
-  and Look (canvas rail, plain ones first after Classic, and glass). No captions except where the words are the
+  and Look (`CanvasPicker`: the landscapes as small wallpapers, then the
+  plain colours as swatches; and glass). No captions except where the words are the
   content (the Siri phrases); few-way choices are chips in their row.
 
 The rule across screens: say each fact once, keep captions for what is not
@@ -260,11 +274,11 @@ shadows: the knob is a disc a step lighter than the habit's color, so it
 stays distinct on the fill. Done, the channel and
 the knob melt into the fill and only the white check stays. Every log from
 the grid shows an `UndoToast` for four seconds; the log that finishes a
-perfect day turns it into "Perfect day" for six, and Send
-in the dock takes it from there. A swipe up or to either side sends the
+perfect day turns it into "Perfect day" for six. A swipe up or to either side sends the
 toast off at once, like a notification banner, and dragging it holds its
-time. It sits over the whole page, not the scroll view, so taps on it
-never fall through to the header.
+time. It takes the title row's place (which fades, or the glass would show
+it) and sits over the whole page, not the scroll view, so taps on it never
+fall through.
 
 Logs from Today chime through `ContentView.logToday`, a pentatonic step
 higher as the day fills (`SoundEffects.logChime(progress:)`), so callers
@@ -288,8 +302,8 @@ quiet. Deleting a habit goes through
 
 ### Day ledger
 
-`Models/DayLedger.swift` is the one source for "X of Y done", the week strip
-rings, the perfect-day streak and the report's counts. Per habit and day a
+`Models/DayLedger.swift` is the one source for "X of Y done", the day
+bar, the perfect-day streak and the report's counts. Per habit and day a
 `DayStatus` is `done`, `open` (today, not yet), `missed` (past day),
 `flexible` (weekly habits on an unlogged day: never a miss), or `resting`
 (interval countdown running, or before the habit existed). Only done, open
@@ -307,8 +321,9 @@ average to hold ("Average 7 hours of sleep"), or a run ("30 days without
 caffeine", a goal and a habit that ends once made). Return adds it and the
 box stays open for the next; a pasted list adds every line. After each one
 `GoalMaker` offers a single next step: the habit that gets you there
-(`GoalCoach`), a square to stack under it, or a reminder. Health is asked for
-once, when the box closes. Never add a form for making goals: teach
+(`GoalCoach`), its first step, or a reminder; "Its own goal" in the box is a
+menu of the goals a new one can go under, and what is added next goes there
+too. Health is asked for once, when the box closes. Never add a form for making goals: teach
 `GoalGuess` the words, add them to `Scripts/GoalGuessCheck`, and leave the
 rest to the goal's sheet. The examples must suit anyone.
 
@@ -325,12 +340,18 @@ become the reminder's days, a short "Sun" or "Wed" only in a list or after
   year and keeps its numbers as `GoalEntry` logs. `GoalFacts` and `GoalMath`
   do all the sums: fill, even pace, ahead or behind in the goal's own units.
   A reach goal starts at its first reading and stays done once reached.
-- `habitIDs` are the habits that feed it (they get no square of their own);
-  `stackIDs` are the goals and habits that lead to a dated goal, and stay on
-  the board. A reach goal in a stack aims for that date.
-- A habit's own square is its year: done at eight in ten of what it asks
-  (`GoalMath.keptShare`). `BoardBuilder` makes every square, for the page and
-  the card alike.
+- A step is only a goal another goal holds: `stackIDs` are its steps in
+  order, `habitIDs` the habits that feed it. `GoalTree` builds the year's
+  trees from those lists (each thing under one goal at most, no loops), and
+  every change to them goes through `GoalMover`. A step without a day aims
+  for the nearest one above it. Taking a goal off leaves its steps on it;
+  deleting one asks what becomes of them.
+- `YearPlanBuilder` makes a year's `YearPlan`, the tree and a `GoalItem` for
+  each goal and habit, for the page, the sheet and the card alike. A habit's
+  item is its year: done at eight in ten of what it asks
+  (`GoalMath.keptShare`).
+- `GoalEntry` is a number or, with `isNote`, a note; `YearGoal.logs` are the
+  numbers and `journal` both. Sums read `logs` only.
 - `Habit.runTarget` ends a habit once that many days in a row are logged
   (`endedOn`, set by `settleRun` in `log` and `removeLog`): it leaves Today
   the day after and rests in the ledger from then on. Lists of habits filter
@@ -339,7 +360,7 @@ become the reminder's days, a short "Sun" or "Wed" only in a list or after
   `HealthKitService+Goals`: steps, distance and sleep as year totals or
   averages, VO2 max and body fat as readings logged like your own.
 - In December, a year that never had a goal gives way to the next
-  (`BoardBuilder.currentYear`).
+  (`YearPlanBuilder.currentYear`).
 
 ### Reminders
 
@@ -423,10 +444,14 @@ switches to take things out. No templates or placeholder tokens.
   title, the picked one a solid white pill that glides) over the card as
   it will be sent, then one panel of fields (calories eaten while Calories
   is on, protein, carbs and fat while Macros is on, the day card only; then
-  this card's note), with Text it (`MessageComposer`, Messages with the
-  image attached) and Share (`SharePresenter`; Save and Copy live in the
-  share sheet) pinned at the foot (`safeAreaBar`), so they never scroll out
-  of reach. The dock's Send opens it on Day or Year, History's Weekly recap,
+  this card's note), over `ReportSendBar`, pinned at the foot
+  (`safeAreaBar`) so it never scrolls out of reach: one row of circles (your
+  people, Messages, Copy, Save to Photos with `PhotoSaver`, add only), then
+  Share (`SharePresenter`), the sheet's one solid button. Copy and Save say
+  so in place. While a note is typed the circles step aside and the card
+  scales to stay in view above the keyboard. On iPad the sheet is
+  `CardSheetSizing`, tall enough for a whole card. The top row's Send opens
+  it on Day or Year, History's Weekly recap,
   the Sunday nudge and `WidgetLink.recap` on Week (`RootSheet.recap`); the
   week ends and the year runs up to the sheet's day. Every card sends alone,
   with no text typed under it, and prints the reporter's name
@@ -436,7 +461,7 @@ switches to take things out. No templates or placeholder tokens.
   card on a stage (`ReportStage`, scaled to fit both ways) over a dock of
   tools picked with chips, Layout (the day's layouts as a rail of live
   thumbnails of your own card, `ReportLayoutGallery`, with the Count chips
-  under it; Board, Pixels or Months for the year; the week has one layout),
+  under it; Goals, Pixels or Months for the year; the week has one layout),
   Content (name, this card's note, habits, details, Health, as
   `ToggleChip` bands) and Style (background rail, accent dots, type, each
   only where the card shows it). The card is edited on itself: its parts
@@ -524,7 +549,8 @@ switches to take things out. No templates or placeholder tokens.
   never taller than 4:5 (`ReportCardRenderer.maxAspect`), the tallest
   Messages and Instagram show whole: a taller card gets the backdrop
   widened beside it instead of anything cut, and the backdrop is painted
-  edge to edge so a widened canvas has no seam (`reportPaintsCanvas`). The
+  edge to edge so a widened canvas has no seam (`reportPaintsCanvas`). In a
+  landscape the land lies faint along its foot. The
   send page shows that poster live (`ReportPreview`);
   `ReportCardRenderer` draws it at 3x, opaque, only when it is sent. Keep a
   5-habit card without Health near 390 by 487 so it is not shrunk.
@@ -544,9 +570,11 @@ opens it. The year's card runs from January 1 to the sheet's day:
 `YearReportBuilder` walks those days once (`DayLedger.summaries`) for
 perfect days, logs, the best run of perfect days, each habit's rate (weekly
 habits by the weeks they met) and best run, the best month and the
-strongest weekday, and `YearReportCardView` draws the board as it is on
-the year page (`YearLayout.board`, the default: `BoardCardView`, a long name
-gives up its glyph to keep its words), or the days as Pixels (a row
+strongest weekday, and `YearReportCardView` draws the goals' trees
+(`YearLayout.goals`, the default, raw value "board" from an older one:
+`GoalsCardView`, eleven lines at most, less of each tree's depth before
+fewer goals, then "14 more"; "The plan for 2027" and no count before its
+year begins), or the days as Pixels (a row
 per month, a square per day) or Months (twelve small calendars). Both share
 the day card's theme, accent, type, hidden habits and name.
 
@@ -554,7 +582,7 @@ the day card's theme, accent, type, hidden habits and name.
 
 `AccountabilityGroup` saves a friend or a group chat (the system contact
 picker, no Contacts permission, or a typed number), kept in `@AppStorage`.
-Each is a "Text Alex" chip over the send page's buttons that opens Messages
+Each is a circle in the send page's row that opens Messages
 with the card and the people filled in.
 
 ### Siri and Apple Intelligence
@@ -596,9 +624,20 @@ The design system is SpeakUp's; when in doubt, match
   everything inside a card or tile sits `AppLayout.tilePadding` (14) in. The material is glass; nothing draws its own
   bevel, gradient or glow. Names: the daily card is the "report", the
   weekly one the "recap".
+- **Backgrounds:** `AppCanvas` is the look, one of six landscapes
+  (`CanvasScene`, Summit the default until one is picked) or a plain colour.
+  Raw values are stored and match Sharp's; never reuse one. A landscape is
+  drawn in the light of the hour (`DayPart`: dawn, day, dusk, night;
+  `RootView` sets `\.dayPart` and follows the clock). Its sky is painted on
+  every page (`CanvasLook`, colours sampled from the art), its land only
+  behind the two home pages, dimmer on Goals where words sit straight on it.
+  The art is `Assets.xcassets/Scenes`, made once with Sharp's art engine
+  (`ArtPlaces`): 440 by 390 points at 3x for iPhone, 1376 by 520 at 2x for
+  iPad, its top edge fading out. A simulator build holds only the art of the
+  device it was built for.
 - **Colour:** only `AppColors`, plus the app look's accent
-  (`CanvasLook.accent`, read from `\.appCanvas`) for switches, the week
-  strip's rings and the calendar, so Ember runs copper and Forest sage. Identity tints stay at 0.06 on a tile
+  (`CanvasLook.accent`, read from `\.appCanvas`) for switches, titles'
+  chevrons and the calendar, so Ember runs copper and Forest sage. Identity tints stay at 0.06 on a tile
   (`AppColors.identityTint`) and 0.10 when featured (`featuredTint`), laid
   over Settings → Look → Glass's white lift (`AppColors.glassTint`), so a
   habit's glass follows Light and Dark like every untinted pane. Every
@@ -607,20 +646,24 @@ The design system is SpeakUp's; when in doubt, match
   its marks (status line, meter) turning white on it. A habit's glyph otherwise uses `color.glyphTone`
   (lifted toward white), faded to 12% as a tile's watermark. Habit colors come from `AppColors.tilePalette`;
   a new habit starts in the least-worn one (`HabitDraft.freshColor`).
-- **Glyphs:** bare, never on a disc or plate (`IconChip`, `RowGlyph`).
+- **Glyphs:** bare, never on a disc or plate (`IconChip`, `RowGlyph`). A goal's
+  circle on its tree (`GoalNode`) is a control, not a plate: it checks off.
 - **Buttons:** `GlassButton` (primary is solid white, one per screen);
   words-only buttons use `.buttonStyle(.textLink)`. One icon rule: an
   action's glyph leads its words (`GlassButton`, `Label`, `HeaderLinkLabel`),
   and only a disclosure chevron trails them, turning 180° when it opens. Selected chips and
-  segments are solid white with `AppColors.inkOnLight` text. The week
-  strip is the exception: its selected day is a soft circle of glass.
+  segments are solid white with `AppColors.inkOnLight` text. The dock's
+  switch is the exception: its picked page is a soft pill, so the plus stays
+  the one solid button.
 - **Type:** text styles that scale (`.subheadline.weight(.semibold)` etc.);
   numerals use `.displayNumeral`, `.ringNumeral`, `.metricValue`,
   `.statValue`. Small caps labels use `.eyebrowStyle()`; never hand-roll
   uppercase + tracking.
 - **Sections:** `GlassSection("Title", meta:)` with a sentence-case header;
   `detail:` puts one fact right after the title.
-- **Pages:** `PageScrollView` + `.pageContentInsets()` on every page; sheets
+- **Pages:** `PageScrollView` + `.pageContentInsets()` on every page; a field
+  in one that can grow past a line takes `.keepsInView`, or its next lines
+  end up behind the keyboard; sheets
   close with `Button(role: .close)` top leading (no haptic), and a Done
   that commits is `Button(role: .confirm)`; deletes confirm with an
   `.alert("Delete this X?")` (a log: "Remove this log?", `confirmsLogRemoval`), and stopping a running timer always asks
@@ -693,6 +736,7 @@ The design system is SpeakUp's; when in doubt, match
    `Scripts/check-reminder-suggestion.sh` after touching
    `ReminderSuggestion`, `Scripts/check-insights.sh` after touching
    `HabitInsights`, `Scripts/check-goal-math.sh` after `GoalMath`,
+   `Scripts/check-goal-tree.sh` after `GoalTree`,
    `Scripts/check-goal-guess.sh` after `GoalGuess`, and `Scripts/check-habit-guess.sh` after touching
    `HabitGuess`.
 7. **Performance:** round a date to its day (`startOfDay`) as little as

@@ -10,7 +10,7 @@ import SwiftUI
 /// Not persisted: the menus own their stored raw values, so cases here can be
 /// added or reordered freely. Every look is a still, because motion behind a
 /// screen burns frames on wallpaper the eye stops noticing.
-nonisolated enum CanvasLook: CaseIterable, Hashable, Sendable {
+nonisolated enum CanvasLook: Hashable, Sendable {
     case classic
     case midnight
     case mist
@@ -25,6 +25,8 @@ nonisolated enum CanvasLook: CaseIterable, Hashable, Sendable {
     case navy
     case plum
     case forest
+    /// A landscape's sky in the light of one part of the day.
+    case scene(CanvasScene, DayPart)
 
     var summary: String {
         switch self {
@@ -42,6 +44,7 @@ nonisolated enum CanvasLook: CaseIterable, Hashable, Sendable {
         case .navy: return "Plain deep navy"
         case .plum: return "Plain deep plum"
         case .forest: return "Plain deep green"
+        case .scene(let scene, _): return scene.summary
         }
     }
 }
@@ -49,9 +52,9 @@ nonisolated enum CanvasLook: CaseIterable, Hashable, Sendable {
 // MARK: - Accent
 
 extension CanvasLook {
-    /// The one colour the look lends to controls and progress: switches, the
-    /// week strip's rings, a report card's ring. Bright enough to read on its
-    /// own canvas.
+    /// The one colour the look lends to controls and progress: switches, a
+    /// title's chevron, the calendar, a report card's ring. Bright enough to
+    /// read on its own canvas.
     var accent: Color {
         switch self {
         case .classic, .midnight, .depth, .noir: return AppColors.brandBright
@@ -62,6 +65,7 @@ extension CanvasLook {
         case .dusk: return AppColors.tilePalette[7].mix(with: .white, by: 0.10)
         case .plum: return AppColors.tilePalette[5]
         case .forest: return AppColors.tilePalette[8].mix(with: .white, by: 0.15)
+        case .scene(let scene, _): return scene.accent
         }
     }
 }
@@ -110,6 +114,7 @@ extension CanvasLook {
         case .navy: paintPlain(&g, f, Color(red: 0.070, green: 0.095, blue: 0.200))
         case .plum: paintPlain(&g, f, Color(red: 0.140, green: 0.075, blue: 0.165))
         case .forest: paintPlain(&g, f, Color(red: 0.050, green: 0.120, blue: 0.095))
+        case .scene(let scene, let time): paintSky(&g, f, scene.sky(at: time))
         }
     }
 }
@@ -348,6 +353,20 @@ private func paintNoir(_ g: inout GraphicsContext, _ f: CanvasFrame) {
 /// wants the screen quiet. No glow, so nothing competes with the habits.
 private func paintPlain(_ g: inout GraphicsContext, _ f: CanvasFrame, _ base: Color) {
     canvasWash(&g, f.size, [base, base, base.mix(with: .black, by: 0.35)])
+}
+
+// MARK: Sky
+
+/// A landscape's sky without its land: darkest overhead, where the titles
+/// are, with the horizon's light left along the foot.
+private func paintSky(_ g: inout GraphicsContext, _ f: CanvasFrame, _ sky: (high: Color, low: Color, horizon: Color)) {
+    canvasWash(&g, f.size, [
+        sky.high.mix(with: .black, by: 0.50),
+        sky.low.mix(with: .black, by: 0.34),
+        sky.low.mix(with: .black, by: 0.26),
+    ])
+    canvasGlow(&g, sky.horizon, at: f.at(0.5, 1.04),
+               radius: f.d * 0.42, intensity: f.gain(0.55), stretch: 2.2)
 }
 
 // MARK: - Shared tones

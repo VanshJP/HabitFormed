@@ -39,18 +39,21 @@ struct ReportDayLayoutTool: View {
     }
 }
 
-/// The studio's layouts for the year: its board, or its days as pixels or
-/// months.
+/// The studio's layouts for the year: its goals when it has any, or its days
+/// as pixels or months.
 struct ReportYearLayoutTool: View {
     let year: YearReport
     let options: ReportOptions
 
-    @AppStorage(AppPreferences.reportYearLayout) private var layoutRaw = YearLayout.board.rawValue
+    @AppStorage(AppPreferences.reportYearLayout) private var layoutRaw = YearLayout.goals.rawValue
 
     var body: some View {
-        let layout = YearLayout(rawValue: layoutRaw) ?? .board
+        let hasGoals = year.plan?.hasGoals == true
+        let picked = YearLayout(rawValue: layoutRaw) ?? .goals
+        // Without goals the card falls back to its pixels.
+        let layout = picked == .goals && !hasGoals ? .pixels : picked
         ReportLayoutGallery(
-            items: YearLayout.allCases,
+            items: YearLayout.allCases.filter { $0 != .goals || hasGoals },
             selection: Binding(get: { layout }, set: { layoutRaw = $0.rawValue }),
             name: \.title
         ) { item in

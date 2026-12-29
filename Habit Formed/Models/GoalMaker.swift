@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Turns what was typed into the thing itself: a habit on Today, a square on
-/// the board, or both.
+/// Turns what was typed into the thing itself: a habit on Today, a goal on
+/// the year's page, or both.
 enum GoalMaker {
     /// What an add made, and the one next step worth offering.
     struct Added {
@@ -24,14 +24,14 @@ enum GoalMaker {
         var label: String {
             switch self {
             case .addHabit(let reading): "\(reading.title), \(reading.choice.lowercased())"
-            case .link(let habit): "Stack \(habit.title) under it"
+            case .link(let habit): "Put \(habit.title) under it"
             case .remind(let suggestion): "Remind me at \(suggestion.time.label)"
             }
         }
 
-        /// Where it goes, on the goal's sheet.
-        var place: String {
-            if case .link = self { "Already on Today" } else { "Add to Today" }
+        /// The same on a goal's own sheet, where nothing introduces it.
+        var offer: String {
+            if case .addHabit = self { "Try " + label.prefix(1).lowercased() + label.dropFirst() } else { label }
         }
 
         var symbol: String {
@@ -43,19 +43,27 @@ enum GoalMaker {
         }
     }
 
-    static func add(_ reading: GoalReading, year: Int, in context: ModelContext) -> Added {
+    /// Adds what was read, under `parent` when it is a step toward a goal.
+    static func add(_ reading: GoalReading, under parent: YearGoal? = nil, year: Int, in context: ModelContext) -> Added {
         let habits = allHabits(in: context)
         let goals = (try? context.fetch(FetchDescriptor<YearGoal>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
-        let color = HabitDraft.freshColor(after: usedColors(habits: habits, goals: goals))
+        let fresh = HabitDraft.freshColor(after: usedColors(habits: habits, goals: goals))
         guard case .goal(let kind) = reading.shape else {
+            // Its goal's color, until a habit on Today already wears it.
+            let color = parent.map(\.colorHex).flatMap { hex in habits.contains { $0.colorHex == hex } ? nil : hex } ?? fresh
             let habit = makeHabit(reading.habitPhrase, colorHex: color, habits: habits, in: context)
+            parent?.habitIDs.append(habit.id)
             try? context.save()
             return Added(habit: habit, next: reminder(for: habit, habits: habits))
         }
 
+        // A tree is one color, its steps the goal's.
+        let color = parent?.colorHex ?? fresh
         let goal = YearGoal(title: reading.title, year: year, kind: kind, symbol: reading.symbol, colorHex: color,
                             target: reading.target, unit: reading.unit, health: reading.health, date: reading.date)
+        goal.sortOrder = (goals.filter { $0.year == year }.map(\.sortOrder).max() ?? -1) + 1
         context.insert(goal)
+        parent.map { GoalMover.place(goal, under: $0, goals: goals) }
         var added = Added(goal: goal)
         if kind == .run {
             // The run is kept by a habit on Today, in the same color.

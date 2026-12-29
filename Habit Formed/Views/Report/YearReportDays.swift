@@ -11,8 +11,8 @@ struct YearReportDays: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             switch layout {
-            // The board is a card of its own (`BoardCardView`).
-        case .pixels, .board:
+            // Goals are a card of their own (`GoalsCardView`).
+            case .pixels, .goals:
                 YearPixels(report: report, palette: palette)
             case .months:
                 YearMonths(report: report, palette: palette)

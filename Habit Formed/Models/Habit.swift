@@ -289,9 +289,6 @@ final class Habit {
         return (completions ?? []).first { day.contains($0.date) }
     }
 
-    /// Unique logged days, normalised to the start of each day.
-    var completionDays: Set<Date> { track.logDays }
-
     /// Value snapshot for the day ledger, safe to hand to pure code. Rounding
     /// every log to its day is the one slow step (a calendar call per log),
     /// so the snapshot is kept per habit and rebuilt only when its logs, its

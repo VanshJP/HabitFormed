@@ -99,6 +99,8 @@ struct SlideToLogTrack: View {
         }
         .frame(height: Self.trackHeight)
         .anchorPreference(key: BoundsKey.self, value: .bounds) { $0 }
+        // One height at every text size, so its words stop growing with it.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isLogged ? loggedLabel ?? "Logged" : label)
         .accessibilityAddTraits(isLogged ? [] : .isButton)

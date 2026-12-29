@@ -70,7 +70,7 @@ extension GoalGuess {
         func once() -> GoalReading {
             GoalReading(
                 shape: .goal(.once), title: title, symbol: symbol("flag.fill"), date: date, choice: "Once",
-                line: date.map { "On your board for \($0.formatted(.dateTime.month(.wide).day()))" } ?? "On your board, any time this year"
+                line: date.map { "A goal for \($0.formatted(.dateTime.month(.wide).day()))" } ?? "A goal, any time this year"
             )
         }
 
@@ -112,7 +112,7 @@ extension GoalGuess {
             return GoalReading(
                 shape: .goal(.average), title: title, symbol: symbol(sleeps ? "bed.double.fill" : "waveform.path.ecg"), target: target,
                 unit: unit, health: sleeps ? .ytdAvgSleep : .none, choice: "Average \(GoalMath.number(target))",
-                line: sleeps ? "Apple Health keeps the average all year" : "Log it when you like, the board keeps the average"
+                line: sleeps ? "Apple Health keeps the average all year" : "Log it when you like, the average is kept for you"
             )
         }
 
@@ -144,10 +144,10 @@ extension GoalGuess {
             if match.groups[0] != nil || says("dollars?|bucks|euros?|pounds? saved") {
                 return reach(target, unit: "", symbol: "dollarsign.circle.fill", shown: "$\(GoalMath.number(target))")
             }
-            if says(#"\d+\s*(?:lbs?|pounds|kgs?|kilos?)|bpm|score|elo|rating|wpm|gpa"#) || says("weigh|bench|squat|deadlift|press|users?|downloads|followers|subscribers|customers|mrr|members") {
+            if says(#"\d+\s*(?:lbs?|pounds|kgs?|kilos?)|bpm|score|elo|rating|wpm|gpa"#) || says("weigh|bench|squat|deadlift|(?:overhead|shoulder|military|leg) press|users?|downloads|followers|subscribers|customers|mrr|members") {
                 let kilos = says(#"\d+\s*(?:kgs?|kilos?)"#), pounds = says(#"\d+\s*(?:lbs?|pounds)"#)
                 let unit = kilos ? "kg" : pounds ? "lb" : GoalGuess.replace(#"^(?:weigh|hit|reach|get to|have)\s+"#, in: noun, with: "")
-                let fallback = says("bench|squat|deadlift|press|weigh|lbs?|pounds|kgs?") ? "dumbbell.fill" : "chart.line.uptrend.xyaxis"
+                let fallback = says("bench|squat|deadlift|(?:overhead|shoulder|military|leg) press|weigh|lbs?|pounds|kgs?") ? "dumbbell.fill" : "chart.line.uptrend.xyaxis"
                 return reach(target, unit: unit, symbol: says("weigh") ? "scalemass.fill" : symbol(fallback),
                              shown: GoalMath.number(target) + (kilos ? " kg" : pounds ? " lb" : ""))
             }
@@ -158,9 +158,16 @@ extension GoalGuess {
             // "1 muscle up" is a thing to do once.
             guard target >= 2, !noun.isEmpty else { return nil }
             // "songs on piano" counts songs: the noun ends at its first plural.
-            let names = GoalGuess.replace("^(?:new|different|more) ", in: noun.lowercased(), with: "").split(separator: " ")
+            let names = GoalGuess.replace("^(?:new|different|more) ", in: Self.lowered(noun), with: "").split(separator: " ")
             let plural = names.firstIndex { $0.hasSuffix("s") && !$0.hasSuffix("ss") } ?? names.count - 1
             return count(target, unit: names.prefix(plural + 1).joined(separator: " "), symbol: symbol("number"))
+        }
+
+        /// Small letters, but for a name spelled its own way ("TikToks").
+        private static func lowered(_ noun: String) -> String {
+            noun.split(separator: " ").map { word in
+                word.contains(where: \.isLowercase) && word.dropFirst().contains(where: \.isUppercase) ? String(word) : word.lowercased()
+            }.joined(separator: " ")
         }
 
         private func count(_ target: Double, unit: String, symbol: String, health: GoalHealthSource = .none) -> GoalReading {
@@ -188,8 +195,12 @@ extension GoalGuess {
         // ponytail: first row that matches wins. Add a row when a common goal
         // lands on the flag.
         private static let glyphs: [(symbol: String, words: String)] = [
-            ("arrow.down.app.fill", "users?|downloads|app"),
-            ("person.3.fill", "followers|subscribers|customers|members"),
+            ("paperplane.fill", "launch|release|ship|publish"),
+            ("newspaper.fill", "(?:in|the) press|featured|magazine|newspaper"),
+            ("video.fill", "tik ?toks?|youtube|videos?|reels?|vlogs?"),
+            ("photo.fill", "photos?|screenshots?"),
+            ("person.3.fill", "users?|followers|subscribers|customers|members|testers|people"),
+            ("arrow.down.app.fill", "downloads|app"),
             ("mountain.2.fill", "mountains?|kilimanjaro|everest|summit|peak|hikes?|hiking|trail"),
             ("medal.fill", "hyrox|spartan|triathlon|ironman|race|competition|tournament|tourney|win"),
             ("figure.run", "marathon|5k|10k"),

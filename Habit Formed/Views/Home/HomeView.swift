@@ -1,13 +1,13 @@
 import SwiftData
 import SwiftUI
 
-/// The app's root: Today and the year, two views of the same things, with a
-/// dock to move between them (or a pinch) and one box that adds to both.
-/// Both pages stay alive, so moving is a zoom and never a load.
+/// The app's root: Today and Goals side by side, a dock to slide between
+/// them, and one box that adds to both. Both pages stay alive, so moving is a
+/// slide and never a load.
 struct HomeView: View {
     var onShareReport: (Date) -> Void = { _ in }
     var onShareWeek: () -> Void = {}
-    /// Sends a year's board, up to the given day.
+    /// Sends a year's card, up to the given day.
     var onShareYear: (Int) -> Void = { _ in }
 
     @Environment(DayTracker.self) private var dayTracker
@@ -19,58 +19,46 @@ struct HomeView: View {
     @State private var selectedDate: Date = .now
     /// The year picked from the title; nil follows the calendar.
     @State private var pickedYear: Int?
-    @State private var month: Int?
     @State private var isAdding = false
+    /// What the add box opens with.
+    @State private var firstWords = ""
+    /// Something is held on Goals, whose way off takes the dock's place.
+    @State private var isMoving = false
     @State private var openHabit: Habit?
 
-    private var year: Int { pickedYear ?? BoardBuilder.currentYear(goals: goals, today: dayTracker.today) }
-
-    private var canSend: Bool {
-        switch place {
-        case .today: !habits.isEmpty
-        case .year: !habits.isEmpty || goals.contains { $0.year == year }
-        }
-    }
+    private var year: Int { pickedYear ?? YearPlanBuilder.currentYear(goals: goals, today: dayTracker.today) }
 
     var body: some View {
-        ZStack {
-            page(.today) {
-                ContentView(
-                    selectedDate: $selectedDate,
-                    goals: goals.filter { $0.year == Calendar.current.component(.year, from: dayTracker.today) || $0.year == year },
-                    isShown: place == .today,
-                    isAdding: isAdding,
-                    onAdd: add,
-                    onOpenDate: { goal in
-                        pickedYear = goal.year
-                        month = goal.targetDate.map { Calendar.current.component(.month, from: $0) }
-                        withMotion(AppMotion.settle) { place = .year }
-                    },
-                    onShareReport: onShareReport,
-                    onShareWeek: onShareWeek
-                )
-            }
-            page(.year) {
-                YearPage(
-                    goals: goals, habits: habits,
-                    year: Binding(get: { year }, set: { pickedYear = $0 }),
-                    month: $month, isShown: place == .year, onAdd: add,
-                    onOpenHabit: { openHabit = $0 }
-                )
-            }
+        HomePages(place: place, isBehind: isAdding) {
+            ContentView(
+                selectedDate: $selectedDate,
+                goals: goals.filter { $0.year >= Calendar.current.component(.year, from: dayTracker.today) || $0.year == year },
+                isShown: place == .today,
+                isAdding: isAdding,
+                onStart: add,
+                onOpenGoals: { goal in
+                    pickedYear = goal.year
+                    withMotion(AppMotion.slide) { place = .goals }
+                },
+                onShareReport: onShareReport,
+                onShareWeek: onShareWeek
+            )
+        } goals: {
+            GoalsPage(
+                goals: goals, habits: habits,
+                year: Binding(get: { year }, set: { pickedYear = $0 }),
+                isMoving: $isMoving, isShown: place == .goals,
+                onShare: { onShareYear(year) }, onStart: add,
+                onOpenHabit: { openHabit = $0 }
+            )
         }
-        .simultaneousGesture(pinch)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeDock(place: $place, year: year, canSend: canSend) {
-                switch place {
-                case .today: onShareReport(selectedDate)
-                case .year: onShareYear(year)
-                }
-            }
-            .padding(.bottom, bannerHeight)
-            .motion(AppMotion.settle, value: bannerHeight)
-            .opacity(isAdding ? 0 : 1)
-            .accessibilityHidden(isAdding)
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            HomeDock(place: $place) { add("") }
+                .padding(.bottom, bannerHeight)
+                .motion(AppMotion.settle, value: bannerHeight)
+                .opacity(isAdding || isMoving ? 0 : 1)
+                .allowsHitTesting(!isAdding && !isMoving)
+                .accessibilityHidden(isAdding)
         }
         .overlay(alignment: .bottom) {
             if isAdding {
@@ -81,38 +69,52 @@ struct HomeView: View {
                         .accessibilityLabel("Close")
                         .accessibilityAddTraits(.isButton)
                         .transition(.opacity)
-                    AddPanel(year: year, onClose: closeAdd)
+                    AddPanel(year: year, place: place, firstWords: firstWords, onClose: closeAdd)
                         .padding(.bottom, bannerHeight)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
         }
+        .background { HomeBackdrop(place: place, hasGoals: goals.contains { $0.year == year }) }
         .navigationDestination(item: $openHabit) { HabitDetailView(habit: $0) }
     }
 
-    private func page<Page: View>(_ value: HomePlace, @ViewBuilder content: () -> Page) -> some View {
-        content()
-            .opacity(place == value ? 1 : 0)
-            .allowsHitTesting(place == value)
-            .accessibilityHidden(place != value || isAdding)
-    }
-
-    private func add() {
+    private func add(_ words: String) {
         Haptics.light()
+        firstWords = words
         withMotion(AppMotion.settle) { isAdding = true }
     }
 
     private func closeAdd() {
         withMotion(AppMotion.settle) { isAdding = false }
     }
+}
 
-    /// Pinching in steps back to the year; spreading steps into today.
-    private var pinch: some Gesture {
-        MagnifyGesture().onEnded { value in
-            let next: HomePlace? = value.magnification < 0.8 ? .year : value.magnification > 1.25 ? .today : nil
-            guard let next, next != place, !isAdding else { return }
-            Haptics.selection()
-            withMotion(AppMotion.settle) { place = next }
+/// Both pages in one place, a screen apart: the one asked for slides in from
+/// its side of the dock as the other leaves by its own. Under Reduce Motion
+/// they fade.
+private struct HomePages<Today: View, Goals: View>: View {
+    let place: HomePlace
+    let isBehind: Bool
+    @ViewBuilder let today: Today
+    @ViewBuilder let goals: Goals
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 1000
+
+    var body: some View {
+        ZStack {
+            page(.today, away: -1) { today }
+            page(.goals, away: 1) { goals }
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+    }
+
+    private func page<Page: View>(_ value: HomePlace, away: CGFloat, @ViewBuilder content: () -> Page) -> some View {
+        content()
+            .offset(x: place == value || reduceMotion ? 0 : away * width)
+            .opacity(place == value || !reduceMotion ? 1 : 0)
+            .allowsHitTesting(place == value)
+            .accessibilityHidden(place != value || isBehind)
     }
 }

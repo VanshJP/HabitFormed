@@ -1,6 +1,5 @@
 #!/bin/sh
-# Builds the goal math (fill, pace, runs) and the board shapes, and checks
-# them on known goals.
+# Builds the goal math (fill, pace, runs) and checks it on known goals.
 set -e
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)

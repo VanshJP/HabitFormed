@@ -3,7 +3,7 @@ import SwiftData
 
 /// What the shell presents over every page: a timer opened from a
 /// notification or the mini banner, and the report sheet, opened on a day's
-/// card, the week's or the year's board.
+/// card, the week's or the year's.
 enum RootSheet: Identifiable {
     case timer(Habit)
     case report(Date)
@@ -25,7 +25,7 @@ struct RootView: View {
     @Environment(NotificationService.self) private var notifications
     @Environment(\.modelContext) private var modelContext
 
-    @AppStorage(AppPreferences.appCanvas) private var canvasRaw = AppCanvas.classic.rawValue
+    @AppStorage(AppPreferences.appCanvas) private var canvasRaw = AppCanvas.standard.rawValue
     @AppStorage(AppPreferences.glassAppearance) private var glassRaw = GlassAppearance.light.rawValue
     @AppStorage(AppPreferences.reportReminderEnabled) private var reportReminderOn = false
     @AppStorage(AppPreferences.reportReminderHour) private var reportReminderHour = 21
@@ -33,6 +33,8 @@ struct RootView: View {
     @AppStorage(AppPreferences.recapReminderEnabled) private var recapReminderOn = false
 
     @State private var sheet: RootSheet?
+    /// The light a landscape is shown in.
+    @State private var dayPart: DayPart = .now
     /// The mini banner the full timer zooms out of.
     @Namespace private var timerZoom
     /// The banner's height, which pages clear (`timerBannerHeight`).
@@ -50,7 +52,6 @@ struct RootView: View {
                 onShareWeek: { openRecap() },
                 onShareYear: openYear
             )
-            .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.white)
@@ -132,8 +133,20 @@ struct RootView: View {
             }
         }
         .environment(\.glassAppearance, GlassAppearance(rawValue: glassRaw) ?? .light)
-        .environment(\.appCanvas, AppCanvas(rawValue: canvasRaw) ?? .classic)
+        .environment(\.appCanvas, AppCanvas(rawValue: canvasRaw) ?? .standard)
+        .environment(\.dayPart, dayPart)
+        .task { await followTheLight() }
         .preferredColorScheme(.dark)
+    }
+
+    /// Sleeps until each change of light. The clock runs on while the app is
+    /// away, so coming back late wakes it at once.
+    private func followTheLight() async {
+        while !Task.isCancelled {
+            dayPart = .now
+            let wait = DayPart.nextChange().timeIntervalSinceNow
+            try? await Task.sleep(for: .seconds(max(wait, 1)), clock: .continuous)
+        }
     }
 
     private func openReport(for date: Date) {
@@ -146,7 +159,7 @@ struct RootView: View {
         sheet = .recap(Date().startOfDay)
     }
 
-    /// This year's board as of today, a past year's as it ended, and next
+    /// This year's goals as of today, a past year's as it ended, and next
     /// year's as it is planned.
     private func openYear(_ year: Int) {
         Haptics.medium()

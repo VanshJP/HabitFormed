@@ -10,6 +10,14 @@ func shape(_ reading: GoalReading) -> String {
     }
 }
 let cases: [(text: String, shape: String, target: Double?, says: String)] = [
+    // Steps toward a goal, as the add box suggests them
+    ("Launch by March 1", "once", nil, "March 1"),
+    ("Release the app by February 15", "once", nil, "February 15"),
+    ("Post 3 times a week", "habit", nil, "3 times a week"),
+    ("Talk to 20 people", "count", 20, "Count to 20"),
+    ("Finish a first draft in April", "once", nil, "April 30"),
+    ("Practice 20 min", "habit", nil, "20 minute timer"),
+    ("Film 100 TikToks", "count", 100, "Count to 100"),
     // Things to do again and again
     ("Read", "habit", nil, "Every day"),
     ("read 20 min", "habit", nil, "20 minute timer"),
@@ -98,6 +106,10 @@ for test in cases {
     if best.title.isEmpty || Set(readings.map(\.choice)).count != readings.count { failures += 1; print("BAD CHIPS \(test.text)") }
     if CommandLine.arguments.contains("-v") { print("\(test.text)  =>  \(best.title) | \(best.symbol) | \(best.unit) | \(readings.map(\.choice).joined(separator: " / ")) | \(best.line)") }
 }
+for (text, symbol, unit) in [("10,000 users", "person.3.fill", "users"), ("Film 100 TikToks", "video.fill", "TikToks"), ("Release the app", "paperplane.fill", ""), ("Read 20 Books", "books.vertical.fill", "books")] {
+    let best = GoalGuess.read(text, year: 2027).first
+    if best?.symbol != symbol || best?.unit != unit { failures += 1; print("WRONG LOOK  \(text): \(best?.symbol ?? "") '\(best?.unit ?? "")'") }
+}
 for empty in ["", "  ", "!?"] where !GoalGuess.read(empty, year: 2027).isEmpty { failures += 1; print("SHOULD BE NOTHING '\(empty)'") }
 
 // A suggestion must itself read as something to do on Today.
@@ -106,7 +118,7 @@ for goal in ["20 books", "Half marathon", "225 lb bench", "15% body fat", "Hike 
     if GoalGuess.read(habit, year: 2027).first?.isHabit != true { failures += 1; print("PLAN IS NOT A HABIT  \(goal): \(habit)") }
 }
 if GoalCoach.habit(for: "Go to a comedy show") != nil { failures += 1; print("NEEDLESS PLAN") }
-for (goal, plan) in [("Learn Spanish", "Study Spanish 15 min"), ("Lose 10 lb", "Workout 4 times a week"), ("Bench 225 lb", "Lift 3 times a week")] where GoalCoach.habit(for: goal) != plan {
+for (goal, plan) in [("Learn Spanish", "Study Spanish 15 min"), ("Lose 10 lb", "Workout 4 times a week"), ("Bench 225 lb", "Lift 3 times a week"), ("Overhead press 135", "Lift 3 times a week"), ("Get featured in press", "Pitch once a week"), ("Run a beta test", "Build 5 times a week"), ("Run 10 user interviews", "Build 5 times a week"), ("Run a 5k", "Run 3 times a week"), ("Run 500 miles", "Run 3 times a week"), ("Pass the bar test", "Study 30 min")] where GoalCoach.habit(for: goal) != plan {
     failures += 1; print("WRONG PLAN  \(goal): \(GoalCoach.habit(for: goal) ?? "none")")
 }
 print(failures == 0 ? "goal readings match for \(cases.count) goals" : "\(failures) wrong")
