@@ -19,10 +19,13 @@ struct ReportSheet: View {
     @Query(sort: [SortDescriptor(\Habit.sortOrder), SortDescriptor(\Habit.createdAt)])
     private var habits: [Habit]
 
+    @Query(sort: \YearGoal.createdAt)
+    private var goals: [YearGoal]
+
     @AppStorage(AppPreferences.reporterName) private var reporterName = ""
     @AppStorage(AppPreferences.reportTheme) private var themeRaw = ReportTheme.app.rawValue
     @AppStorage(AppPreferences.reportLayout) private var layoutRaw = ReportLayout.list.rawValue
-    @AppStorage(AppPreferences.reportYearLayout) private var yearLayoutRaw = YearLayout.pixels.rawValue
+    @AppStorage(AppPreferences.reportYearLayout) private var yearLayoutRaw = YearLayout.board.rawValue
     @AppStorage(AppPreferences.reportRing) private var ringRaw = ReportRing.big.rawValue
     @AppStorage(AppPreferences.reportAccent) private var accentHex = ""
     @AppStorage(AppPreferences.reportFont) private var fontRaw = ReportFont.standard.rawValue
@@ -31,6 +34,7 @@ struct ReportSheet: View {
     @AppStorage(AppPreferences.reportShowNotes) private var showNotes = true
     @AppStorage(AppPreferences.reportShowWeek) private var showWeek = true
     @AppStorage(AppPreferences.reportMetrics) private var metricsRaw = ReportOptions.legacyMetricsRaw
+    @AppStorage(AppPreferences.accountabilityGroups) private var groupsRaw = ""
 
     /// The card's day: the day itself, the last of the week, or how far
     /// into its year the year card runs.
@@ -45,6 +49,7 @@ struct ReportSheet: View {
     @State private var typed = ReportTypedAmounts()
     @State private var metrics: DayHealthMetrics = .empty
     @State private var askedHealth = false
+    @State private var showGroups = false
 
     init(day: Date, scope: ReportScope = .day, isPreset: Bool = false) {
         self.day = day.startOfDay
@@ -59,7 +64,7 @@ struct ReportSheet: View {
             theme: ReportTheme(rawValue: themeRaw) ?? .app,
             appLook: canvas.look,
             layout: ReportLayout(rawValue: layoutRaw) ?? .list,
-            yearLayout: YearLayout(rawValue: yearLayoutRaw) ?? .pixels,
+            yearLayout: YearLayout(rawValue: yearLayoutRaw) ?? .board,
             ring: ReportRing(rawValue: ringRaw) ?? .big,
             accentHex: accentHex,
             font: ReportFont(rawValue: fontRaw) ?? .standard,
@@ -88,9 +93,14 @@ struct ReportSheet: View {
                 liveWeeklyValues: health.liveWeeklyValues
             ))
         case .week:
-            return .week(WeeklyRecapBuilder.build(habits: habits, ending: day, name: reporterName, hidden: options.hiddenHabitIDs))
+            return .week(WeeklyRecapBuilder.build(
+                habits: habits,
+                ending: day,
+                name: reporterName,
+                hidden: options.hiddenHabitIDs
+            ))
         case .year:
-            return .year(YearReportBuilder.build(habits: habits, ending: day, name: reporterName, hidden: options.hiddenHabitIDs))
+            return .year(YearReportBuilder.build(habits: habits, goals: goals, ending: day, name: reporterName, hidden: options.hiddenHabitIDs))
         }
     }
 
@@ -133,9 +143,14 @@ struct ReportSheet: View {
                 // Always in reach while sending, so a tall card never pushes
                 // it out of sight; the studio needs the room for its tools.
                 if !isPreset && !isEditing {
-                    ReportSendBar { built.image(options: options) }
-                        .pinnedBar()
-                        .readableColumn()
+                    ReportSendBar(
+                        groups: AccountabilityGroupStore.decode(groupsRaw),
+                        onManageGroups: { showGroups = true }
+                    ) {
+                        built.image(options: options)
+                    }
+                    .pinnedBar()
+                    .readableColumn()
                 }
             }
             .background { AppBackground(style: .subtle) }
@@ -154,6 +169,7 @@ struct ReportSheet: View {
         }
         .presentationDetents([.large])
         .presentationBackground { AppBackground(style: .subtle) }
+        .sheet(isPresented: $showGroups) { AccountabilityGroupsSheet() }
         .task(id: needsHealth) { await loadHealth() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await loadHealth() } }

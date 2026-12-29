@@ -28,7 +28,7 @@ func expect(_ name: String, _ test: (HabitGuess) -> Bool) {
     check(test(guess), "\(name): \(guess)")
 }
 
-// Each idea's typed name lands on the idea's own glyph (HabitTemplate.all).
+// Each idea's typed name lands on the idea's own glyph.
 let ideas: [(String, String)] = [
     ("Read", "book.fill"), ("Workout", "dumbbell.fill"), ("Meditate", "brain.head.profile"),
     ("Practice piano", "pianokeys"), ("10k steps", "figure.walk"), ("Sleep 7 hours", "bed.double.fill"),

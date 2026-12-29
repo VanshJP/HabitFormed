@@ -14,12 +14,19 @@ final class MessageComposer: NSObject, MFMessageComposeViewControllerDelegate {
         MFMessageComposeViewController.canSendText()
     }
 
-    /// Returns false when Messages could not be shown.
+    /// Returns false when Messages could not be shown. Pass `recipients` (phone
+    /// numbers or iMessage emails) to pre-address a saved buddy or circle.
     @discardableResult
-    func present(image: UIImage?, body: String? = nil) -> Bool {
+    func present(image: UIImage?, body: String? = nil, recipients: [String] = []) -> Bool {
         guard Self.canSend, let root = SharePresenter.topViewController else { return false }
         let composer = MFMessageComposeViewController()
         composer.messageComposeDelegate = self
+        let cleanedRecipients = recipients
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        if !cleanedRecipients.isEmpty {
+            composer.recipients = cleanedRecipients
+        }
         if let body, !body.isEmpty {
             composer.body = body
         }

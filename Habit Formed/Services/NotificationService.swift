@@ -103,7 +103,8 @@ final class NotificationService {
 
         // Splitting a week to skip a handled day costs six more requests;
         // habits past the budget keep their plain daily alert.
-        let reminding = habits.filter(\.reminderEnabled)
+        // A habit whose run is made has nothing left to remind about.
+        let reminding = habits.filter { $0.reminderEnabled && $0.isActive(on: Date().nextDayStart) }
         var spare = Self.habitReminderBudget - reminding.reduce(0) { $0 + Self.baseRequestCount($1) }
 
         for habit in reminding {

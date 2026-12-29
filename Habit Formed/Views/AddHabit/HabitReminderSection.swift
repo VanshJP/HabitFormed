@@ -2,14 +2,14 @@ import SwiftUI
 
 /// One reminder per habit. By default it learns: once a few logs exist it
 /// fires `ReminderTiming.leadMinutes` before the habit is usually logged, and
-/// the set time covers the days before that. A new habit gets a time from its
+/// the set time covers the days before that. A first reminder gets a time from its
 /// name and the person's routine (`ReminderSuggestion`), with the reason as a
 /// caption, and the time follows the name until the picker is moved.
 /// Permission is asked the moment the switch turns on, never at launch.
 struct HabitReminderSection: View {
     @Binding var draft: HabitDraft
-    /// Other habits' titles and usual log minutes. Nil when editing, so a
-    /// time already set never moves.
+    /// Other habits' titles and usual log minutes. Nil once a reminder is
+    /// on, so a time already set never moves.
     let routine: [(title: String, minute: Int)]?
     @Environment(NotificationService.self) private var notifications
 

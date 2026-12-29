@@ -28,6 +28,8 @@ nonisolated enum AppPreferences {
     static let reportShowStreaks = "report.showStreaks"
     static let reportShowNotes = "report.showNotes"
     static let reportShowWeek = "report.showWeek"
+    /// Saved friend or iMessage group recipients (`AccountabilityGroupStore`).
+    static let accountabilityGroups = "accountability.groups"
     /// `ReportMetric` raw values, comma-joined: the Health numbers on the card.
     static let reportMetrics = "report.metrics"
     /// The switches `reportMetrics` replaced, read only for its default.

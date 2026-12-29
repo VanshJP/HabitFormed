@@ -3,17 +3,19 @@ import SwiftData
 
 /// What the shell presents over every page: a timer opened from a
 /// notification or the mini banner, and the report sheet, opened on a day's
-/// card or on the week's.
+/// card, the week's or the year's board.
 enum RootSheet: Identifiable {
     case timer(Habit)
     case report(Date)
     case recap(Date)
+    case year(Date)
 
     var id: String {
         switch self {
         case .timer(let habit): return "timer-\(habit.id.uuidString)"
         case .report(let date): return "report-\(date.timeIntervalSince1970)"
         case .recap(let date): return "recap-\(date.timeIntervalSince1970)"
+        case .year(let date): return "year-\(date.timeIntervalSince1970)"
         }
     }
 }
@@ -33,24 +35,27 @@ struct RootView: View {
     @State private var sheet: RootSheet?
     /// The mini banner the full timer zooms out of.
     @Namespace private var timerZoom
+    /// The banner's height, which pages clear (`timerBannerHeight`).
+    @State private var bannerHeight: CGFloat = 0
 
     var body: some View {
-        // One stack, no tab bar: a new habit, History and Settings are
-        // pushed from Today's top row. The canvas is painted inside the stack: SwiftUI
-        // hosts navigation content in an opaque view, so a background behind
-        // it would never show.
+        // One stack, no tab bar: Today and the year are one root page with
+        // its own dock; habits, History and Settings are pushed over it. The
+        // canvas is painted inside the stack: SwiftUI hosts navigation
+        // content in an opaque view, so a background behind it would never
+        // show.
         NavigationStack {
-            ContentView(
+            HomeView(
                 onShareReport: { date in openReport(for: date) },
-                onShareWeek: { openRecap() }
+                onShareWeek: { openRecap() },
+                onShareYear: openYear
             )
             .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.white)
-        // An inset, not an overlay, so pages scroll their last habit clear
-        // of the banner.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .environment(\.timerBannerHeight, timerCenter.isActive ? bannerHeight : 0)
+        .overlay(alignment: .bottom) {
             if timerCenter.isActive {
                 MiniTimerBanner {
                     if let habit = lookupActiveTimerHabit() {
@@ -62,6 +67,7 @@ struct RootView: View {
                 .padding(.horizontal, AppLayout.pageHorizontal)
                 .padding(.bottom, 8)
                 .readableColumn()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bannerHeight = $0 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -75,6 +81,8 @@ struct RootView: View {
                 ReportSheet(day: date)
             case .recap(let date):
                 ReportSheet(day: date, scope: .week)
+            case .year(let date):
+                ReportSheet(day: date, scope: .year)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .habitOpenTimerFromNotification)) { note in
@@ -136,6 +144,14 @@ struct RootView: View {
     private func openRecap() {
         Haptics.medium()
         sheet = .recap(Date().startOfDay)
+    }
+
+    /// This year's board as of today, a past year's as it ended, and next
+    /// year's as it is planned.
+    private func openYear(_ year: Int) {
+        Haptics.medium()
+        let bounds = GoalMath.yearInterval(year)
+        sheet = .year(min(max(Date().startOfDay, bounds.start), bounds.end.previousDayStart))
     }
 
     private func lookupHabit(id: UUID) -> Habit? {
@@ -233,7 +249,7 @@ private struct MiniTimerBanner: View {
 #Preview {
     let notifications = NotificationService()
     return RootView()
-        .modelContainer(for: [Habit.self, HabitCompletion.self], inMemory: true)
+        .modelContainer(for: [Habit.self, HabitCompletion.self, YearGoal.self, GoalEntry.self], inMemory: true)
         .environment(HealthKitService())
         .environment(notifications)
         .environment(TimerCenter(notifications: notifications))

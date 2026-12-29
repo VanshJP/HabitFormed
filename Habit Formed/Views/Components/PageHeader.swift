@@ -28,7 +28,24 @@ extension View {
         navigationTitle(title)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaBar(edge: .top) { PageTopBar(title: title, back: back, trailing: trailing()) }
+            .modifier(ClearsTimerBanner())
             .background { SwipeBackHook(allowsSwipe: back == nil) }
+    }
+}
+
+extension EnvironmentValues {
+    /// The running timer's banner over the foot of every page, or 0. The
+    /// root's safe area does not reach pages inside the navigation stack, so
+    /// they make room for it themselves.
+    @Entry var timerBannerHeight: CGFloat = 0
+}
+
+/// Lifts a page's end, and any bar pinned there, clear of the banner.
+private struct ClearsTimerBanner: ViewModifier {
+    @Environment(\.timerBannerHeight) private var height
+
+    func body(content: Content) -> some View {
+        content.safeAreaPadding(.bottom, height)
     }
 }
 

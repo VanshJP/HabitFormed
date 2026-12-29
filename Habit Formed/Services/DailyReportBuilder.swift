@@ -18,7 +18,7 @@ enum DailyReportBuilder {
     ) -> DailyReport {
         let day = day.startOfDay
         let isToday = day.isToday
-        let included = habits.filter { !options.hiddenHabitIDs.contains($0.id) }
+        let included = habits.filter { !options.hiddenHabitIDs.contains($0.id) && $0.isActive(on: day) }
         let tracks = included.map(\.track)
         let summary = DayLedger.summary(on: day, tracks: tracks)
 

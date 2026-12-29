@@ -19,6 +19,14 @@ struct YearReportCardView: View {
     private var palette: ReportPalette { ReportPalette(options: options) }
 
     var body: some View {
+        if options.yearLayout == .board {
+            BoardCardView(report: report, options: options)
+        } else {
+            days
+        }
+    }
+
+    private var days: some View {
         VStack(alignment: .leading, spacing: 18) {
             ReportCardHeader(
                 title: report.name.isEmpty ? "Year in review" : report.name,

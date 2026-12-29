@@ -60,6 +60,8 @@ nonisolated struct YearReport: Sendable, Hashable {
     let bestRun: Int
     let bestMonth: Highlight?
     let bestWeekday: Highlight?
+    /// The year's squares, less the ones left out.
+    var board: [BoardItem] = []
 
     /// Works out the months, the best run and the highlights from `days`,
     /// which start on January 1.
@@ -223,13 +225,14 @@ enum YearReportBuilder {
     ///   - end: the report's last day, usually today. The year is the one it
     ///     falls in, from January 1.
     ///   - hidden: habits the person keeps off their cards.
-    static func build(habits: [Habit], ending end: Date, name: String, hidden: Set<UUID>) -> YearReport {
+    ///   - goals: every goal; the year's own become its board with the habits.
+    static func build(habits: [Habit], goals: [YearGoal] = [], ending end: Date, name: String, hidden: Set<UUID>) -> YearReport {
         let calendar = Calendar.current
         let end = end.startOfDay
         let today = Date().startOfDay
         let yearStart = calendar.dateInterval(of: .year, for: end)?.start ?? end
         let count = (calendar.dateComponents([.day], from: yearStart, to: end).day ?? 0) + 1
-        let included = habits.filter { !hidden.contains($0.id) }
+        let included = habits.filter { !hidden.contains($0.id) && $0.isActive(on: yearStart) }
         let tracks = included.map(\.track)
         let days = DayLedger.summaries(endingOn: end, count: max(count, 1), tracks: tracks, today: today)
         // Where January 1 falls in its week, for the weekly habits' weeks.
@@ -261,12 +264,16 @@ enum YearReportBuilder {
             return lhs.offset < rhs.offset
         }
 
-        return YearReport(
+        let year = calendar.component(.year, from: end)
+        var report = YearReport(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-            year: calendar.component(.year, from: end),
+            year: year,
             days: days,
             rows: ranked.map { $0.element }
         )
+        report.board = BoardBuilder.items(year: year, goals: goals, habits: habits, today: today)
+            .filter { !hidden.contains($0.id) }
+        return report
     }
 
     /// What one habit did inside the year.

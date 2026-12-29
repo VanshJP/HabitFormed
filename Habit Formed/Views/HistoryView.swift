@@ -91,7 +91,7 @@ struct HistoryView: View {
             GlassSection("Streaks") {
                 Panel {
                     // Each streak once, not once per comparison.
-                    let rows = habits.map { (habit: $0, streak: $0.displayStreak) }.sorted { $0.streak > $1.streak }
+                    let rows = habits.filter { $0.isActive(on: dayTracker.today) }.map { (habit: $0, streak: $0.displayStreak) }.sorted { $0.streak > $1.streak }
                     ForEach(rows, id: \.habit.id) { row in
                         Button {
                             Haptics.light()

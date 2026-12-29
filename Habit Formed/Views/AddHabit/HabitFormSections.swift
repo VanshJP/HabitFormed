@@ -1,59 +1,5 @@
 import SwiftUI
 
-// MARK: - Ideas
-
-/// Ready-made habits: one tap fills the form, and the name stays editable.
-/// A rail at first; "Show all" wraps every idea into view. The one picked
-/// stays lit.
-struct HabitIdeas: View {
-    let pickedTitle: String
-    let onPick: (HabitTemplate) -> Void
-
-    @State private var showAll = false
-
-    var body: some View {
-        GlassSection("Ideas") {
-            if showAll {
-                GlassEffectContainer(spacing: 8) {
-                    FlowLayout.chips { chips }
-                }
-            } else {
-                ScrollView(.horizontal) {
-                    GlassEffectContainer(spacing: 8) {
-                        HStack(spacing: 8) { chips }
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .contentMargins(.horizontal, AppLayout.pageHorizontal, for: .scrollContent)
-                .padding(.horizontal, -AppLayout.pageHorizontal)
-            }
-        } accessory: {
-            Button {
-                Haptics.light()
-                withMotion(AppMotion.settle) { showAll.toggle() }
-            } label: {
-                HeaderLinkLabel(showAll ? "Show fewer" : "Show all", icon: showAll ? "chevron.up" : "chevron.down")
-            }
-            .buttonStyle(.textLink)
-            .accessibilityLabel(showAll ? "Show fewer ideas" : "Show all ideas")
-        }
-    }
-
-    @ViewBuilder
-    private var chips: some View {
-        ForEach(HabitTemplate.all) { template in
-            ChoiceChip(
-                title: template.title,
-                icon: template.symbol,
-                tint: Color(hex: template.colorHex),
-                isSelected: template.title == pickedTitle
-            ) {
-                onPick(template)
-            }
-        }
-    }
-}
-
 // MARK: - Appearance
 
 /// Colour and icon, inside the name card once opened. The icons open on

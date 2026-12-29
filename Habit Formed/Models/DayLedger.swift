@@ -14,7 +14,7 @@ nonisolated enum DayStatus: Sendable, Hashable {
     /// single day is never a miss. Shown with its week's progress instead.
     case flexible
     /// Nothing asked: an interval countdown still running, or a day before the
-    /// habit existed.
+    /// habit existed or after its run was made.
     case resting
 
     /// True when the day counts toward "X of Y done".
@@ -37,18 +37,21 @@ nonisolated struct HabitTrack: Sendable {
     let intervalDays: Int
     /// Start of the day the habit was created.
     let firstDay: Date
+    /// Start of the last day it asked anything, for a run that was made.
+    let lastDay: Date?
     /// Start of every day with a log.
     let logDays: Set<Date>
     /// `logDays` oldest first, for the interval countdown's binary search;
     /// empty for other cadences, which never look back.
     private let sortedDays: [Date]
 
-    init(id: UUID, frequency: HabitFrequency, weeklyTarget: Int, intervalDays: Int, firstDay: Date, logDays: Set<Date>) {
+    init(id: UUID, frequency: HabitFrequency, weeklyTarget: Int, intervalDays: Int, firstDay: Date, lastDay: Date? = nil, logDays: Set<Date>) {
         self.id = id
         self.frequency = frequency
         self.weeklyTarget = weeklyTarget
         self.intervalDays = intervalDays
         self.firstDay = firstDay
+        self.lastDay = lastDay
         self.logDays = logDays
         self.sortedDays = frequency == .interval ? logDays.sorted() : []
     }
@@ -63,6 +66,7 @@ nonisolated struct HabitTrack: Sendable {
     func status(onDay day: Date, today: Date) -> DayStatus {
         if logDays.contains(day) { return .done }
         if day < firstDay || day > today { return .resting }
+        if let lastDay, day > lastDay { return .resting }
 
         switch frequency {
         case .daily:

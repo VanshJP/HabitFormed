@@ -50,7 +50,7 @@ struct HabitDetailView: View {
             TimerView(habit: habit)
         }
         .navigationDestination(isPresented: $showingEdit) {
-            AddHabitView(habit: habit)
+            EditHabitView(habit: habit)
         }
         .confirmsLogRemoval($pendingRemoval, remove: delete)
         .alert("Delete this habit?", isPresented: $confirmDelete) {

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Everything the add and edit sheet can change, as one value. The sheet
-/// edits a draft and writes it to the habit on Save, so Cancel never leaves a
+/// Everything the edit page can change, as one value. The page edits a draft
+/// and writes it to the habit on Save, so going back never leaves a
 /// half-edited habit behind and "has anything changed" is one comparison.
 struct HabitDraft: Equatable {
     var title = ""
@@ -90,19 +90,6 @@ struct HabitDraft: Equatable {
 
     var canSave: Bool { !trimmedTitle.isEmpty }
 
-    /// How often and the reminder in one line, the add page's folded
-    /// schedule: "Every day, no reminder", "3 times a week, reminder on".
-    var summary: String {
-        let often = switch frequency {
-        case .daily: "Every day"
-        // A health goal is the week's total, not a count of days.
-        case .weekly where kind == .health: "Weekly"
-        case .weekly: weeklyTarget == 1 ? "Once a week" : "\(weeklyTarget) times a week"
-        case .interval: "Every \(intervalDays) days"
-        }
-        return often + (reminderEnabled ? ", reminder on" : ", no reminder")
-    }
-
     // MARK: - Linked changes
 
     /// Interval is a manual-swipe cadence, so it snaps back to daily when the
@@ -131,55 +118,7 @@ struct HabitDraft: Equatable {
         }
     }
 
-    // MARK: - Following the name
-
-    /// How and how often the habit is logged, and the days it reminds on:
-    /// what a typed name can fill in besides the glyph.
-    struct Plan: Equatable {
-        var kind: HabitTrackKind
-        var source: HealthKitSource
-        var targetValue: Double
-        var timerDurationSeconds: Int
-        var frequency: HabitFrequency
-        var weeklyTarget: Int
-        var intervalDays: Int
-        var reminderWeekdays: Set<Int>
-    }
-
-    var plan: Plan {
-        get {
-            Plan(kind: kind, source: source, targetValue: targetValue, timerDurationSeconds: timerDurationSeconds,
-                 frequency: frequency, weeklyTarget: weeklyTarget, intervalDays: intervalDays,
-                 reminderWeekdays: reminderWeekdays)
-        }
-        set {
-            kind = newValue.kind
-            source = newValue.source
-            targetValue = newValue.targetValue
-            timerDurationSeconds = newValue.timerDurationSeconds
-            frequency = newValue.frequency
-            weeklyTarget = newValue.weeklyTarget
-            intervalDays = newValue.intervalDays
-            reminderWeekdays = newValue.reminderWeekdays
-        }
-    }
-
-    /// Fills in what the name says (`HabitGuess`): the glyph, and the plan.
-    /// Each changes only while it still holds what the name last put there
-    /// (`named`, kept up here), so one the person set stays theirs; where the
-    /// name stops saying something, it goes back to `base`.
-    mutating func follow(_ guess: HabitGuess, named: inout HabitDraft, base: HabitDraft) {
-        if symbol == named.symbol {
-            symbol = guess.symbol ?? base.symbol
-            named.symbol = symbol
-        }
-        if plan == named.plan {
-            var fresh = base
-            fresh.apply(guess)
-            plan = fresh.plan
-            named.plan = plan
-        }
-    }
+    // MARK: - From a name
 
     /// The plan a guess gives: Health for a metric, a timer for a length,
     /// and its schedule.
@@ -197,24 +136,6 @@ struct HabitDraft: Equatable {
         if let days = guess.weekdays { reminderWeekdays = days }
         if kind == .health {
             targetValue = guess.target ?? (frequency == .weekly ? source.weeklyDefaultTarget : source.defaultTarget)
-        }
-    }
-
-    mutating func apply(_ template: HabitTemplate) {
-        title = template.title
-        symbol = template.symbol
-        colorHex = template.colorHex
-        kind = template.kind
-        frequency = template.frequency
-        weeklyTarget = template.weeklyTarget
-        intervalDays = template.intervalDays
-        reminderWeekdays = []
-        if let source = template.source {
-            self.source = source
-            targetValue = template.target ?? source.defaultTarget
-        }
-        if let seconds = template.timerSeconds {
-            timerDurationSeconds = seconds
         }
     }
 
@@ -273,39 +194,4 @@ struct HabitDraft: Equatable {
             sortOrder: sortOrder
         )
     }
-}
-
-// MARK: - Templates
-
-/// A ready-made habit: one tap fills the whole form.
-nonisolated struct HabitTemplate: Identifiable, Sendable {
-    let title: String
-    let symbol: String
-    let colorHex: String
-    var kind: HabitTrackKind = .manual
-    var frequency: HabitFrequency = .daily
-    var weeklyTarget = 5
-    var intervalDays = 3
-    var source: HealthKitSource? = nil
-    var target: Double? = nil
-    var timerSeconds: Int? = nil
-
-    var id: String { title }
-
-    static let all: [HabitTemplate] = [
-        HabitTemplate(title: "Read", symbol: "book.fill", colorHex: "#5966A6"),
-        HabitTemplate(title: "Workout", symbol: "dumbbell.fill", colorHex: "#BF7866", frequency: .weekly, weeklyTarget: 4),
-        HabitTemplate(title: "Meditate", symbol: "brain.head.profile", colorHex: "#739F80", kind: .timer, timerSeconds: 600),
-        HabitTemplate(title: "Practice piano", symbol: "pianokeys", colorHex: "#8C5C84", kind: .timer, timerSeconds: 1800),
-        HabitTemplate(title: "10k steps", symbol: "figure.walk", colorHex: "#2BA8A8", kind: .health, source: .steps, target: 10_000),
-        HabitTemplate(title: "Sleep 7 hours", symbol: "bed.double.fill", colorHex: "#5B87C2", kind: .health, source: .sleepHours, target: 7),
-        HabitTemplate(title: "Burn 500 kcal", symbol: "flame.fill", colorHex: "#BF9351", kind: .health, source: .activeCalories, target: 500),
-        HabitTemplate(title: "Drink water", symbol: "drop.fill", colorHex: "#5B87C2"),
-        HabitTemplate(title: "Journal", symbol: "pencil", colorHex: "#4C637E"),
-        HabitTemplate(title: "Stretch", symbol: "figure.yoga", colorHex: "#739F80", kind: .timer, timerSeconds: 900),
-        HabitTemplate(title: "Water the plants", symbol: "leaf.fill", colorHex: "#739F80", frequency: .interval, intervalDays: 3),
-        HabitTemplate(title: "Call family", symbol: "phone.fill", colorHex: "#CC6B85", frequency: .weekly, weeklyTarget: 2),
-        HabitTemplate(title: "Eat clean", symbol: "fork.knife", colorHex: "#BF9351"),
-        HabitTemplate(title: "Study", symbol: "graduationcap.fill", colorHex: "#0D8488", kind: .timer, timerSeconds: 2700),
-    ]
 }

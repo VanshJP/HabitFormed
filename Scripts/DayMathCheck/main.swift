@@ -25,7 +25,12 @@ func makeData(seed: UInt64, habits: Int = 8, days: Int = 730, rate: Double = 0.8
 func newTracks(_ d: [Habit]) -> [HabitTrack] { d.map { HabitTrack(id: UUID(), frequency: $0.freq, weeklyTarget: $0.weekly, intervalDays: $0.interval, firstDay: $0.first.startOfDay, logDays: Set($0.dates.map(\.startOfDay))) } }
 
 // Every zone: the app's day math == a brute-force version on whole calendar days.
-func dayNum(_ d: Date) -> Int { Calendar.current.ordinality(of: .day, in: .era, for: d)! }
+// Numbered from the local year, month and day: `ordinality(of: .day, in: .era)`
+// turns over hours before local midnight, so it failed when run late at night.
+let utc = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
+func dayNum(_ d: Date) -> Int {
+    Int(utc.date(from: Calendar.current.dateComponents([.year, .month, .day], from: d))!.timeIntervalSinceReferenceDate / 86400)
+}
 struct RefTrack { let freq: HabitFrequency; let interval: Int; let first: Int; let days: Set<Int>; let sorted: [Int] }
 func refTracks(_ d: [Habit]) -> [RefTrack] { d.map { let s = Set($0.dates.map(dayNum)); return RefTrack(freq: $0.freq, interval: max($0.interval, 1), first: dayNum($0.first), days: s, sorted: s.sorted()) } }
 func refSummary(_ t: [RefTrack], _ day: Int, _ today: Int) -> (Int, Int) {
@@ -109,6 +114,14 @@ for zone in ["America/New_York", "Asia/Kolkata", "America/Santiago", "Australia/
             checked += 1
         }
     }
+}
+// A run that was made asks nothing from the next day on, and keeps its logs.
+do {
+    let today = Date().startOfDay
+    let logs = Set((3...12).map { today.adding(days: -$0).startOfDay })
+    let track = HabitTrack(id: UUID(), frequency: .daily, weeklyTarget: 1, intervalDays: 1, firstDay: today.adding(days: -12).startOfDay, lastDay: today.adding(days: -3).startOfDay, logDays: logs)
+    check(track.status(on: today, today: today) == .resting && track.status(on: today.adding(days: -2), today: today) == .resting, "ended run asks nothing")
+    check(track.status(on: today.adding(days: -3), today: today) == .done, "ended run keeps its last day")
 }
 print("equal: \(checked) habit histories across 5 time zones")
 

@@ -2,10 +2,10 @@ import AppIntents
 import SwiftUI
 import SwiftData
 
-/// Today, the app's root page: a header with the doors to a new habit,
-/// History and Settings, a week strip to jump between recent days
-/// (its rings are the day's progress), the habits as tiles or rows, each
-/// filled with its color once done. The report is a door in the header.
+/// Today, one of the two home pages: the month (the calendar and History
+/// are behind it), a week strip to jump between recent days (its rings are
+/// the day's progress), the habits as tiles or rows, each filled with its
+/// color once done, and any goal whose day is this week.
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -13,21 +13,30 @@ struct ContentView: View {
     @Environment(NotificationService.self) private var notifications
     @Environment(TimerCenter.self) private var timerCenter
     @Environment(DayTracker.self) private var dayTracker
-    @Environment(\.appCanvas) private var canvas
 
     @Query(sort: [SortDescriptor(\Habit.sortOrder), SortDescriptor(\Habit.createdAt)])
     private var habits: [Habit]
 
+    @Binding var selectedDate: Date
+    let goals: [YearGoal]
+    /// Off while the year is showing, when this page waits small behind it.
+    var isShown = true
+    /// While things are being added Health waits, then asks once for all of
+    /// them.
+    var isAdding = false
+    let onAdd: () -> Void
+    let onOpenDate: (YearGoal) -> Void
     var onShareReport: (Date) -> Void = { _ in }
     var onShareWeek: () -> Void = {}
 
     @State private var openHabit: Habit?
-    @State private var addingHabit = false
+    @State private var showHistory = false
+    /// Set by the calendar's History row, and pushed once it has closed.
+    @State private var opensHistory = false
     @State private var editingHabit: Habit?
     @State private var timerHabit: Habit?
     @State private var pendingDelete: Habit?
     @State private var pendingStop: Habit?
-    @State private var selectedDate: Date = .now
     /// The last day the week strip shows; nil keeps it on today. Only the
     /// calendar and "Today" move it, so tapping a strip day never slides the
     /// strip under the finger.
@@ -45,6 +54,17 @@ struct ContentView: View {
         Set(habits.map(\.source).filter { $0 != .none })
     }
 
+    private var goalSources: Set<GoalHealthSource> {
+        Set(goals.map(\.healthSource).filter { $0 != .none })
+    }
+
+    /// What Health is asked for, and whether to hold off.
+    private struct HealthNeeds: Equatable {
+        let habits: Set<HealthKitSource>
+        let goals: Set<GoalHealthSource>
+        let isWaiting: Bool
+    }
+
     private var isViewingToday: Bool {
         // Against `dayTracker.today` so a midnight rollover flips this.
         selectedDate.isSameDay(as: dayTracker.today)
@@ -57,12 +77,13 @@ struct ContentView: View {
         // The toast sits over the whole page, not on the scroll view: on
         // the scroll view, taps on it fell through to the header under it.
         return lifecycle(presentations(page))
-            .overlay(alignment: .top) { undoToast }
+            .overlay(alignment: .top) { if isShown { undoToast } }
     }
 
     // MARK: - Page
 
     private var page: some View {
+        let shown = habits.filter { $0.isActive(on: selectedDate) }
         let tracks = habits.map(\.track)
         let week = DayLedger.summaries(endingOn: stripEnd, count: 7, tracks: tracks)
         let todayIsPerfect = DayLedger.summary(on: dayTracker.today, tracks: tracks).isPerfect
@@ -79,19 +100,19 @@ struct ContentView: View {
                     }
                 }
 
-                if habits.isEmpty {
+                if shown.isEmpty {
                     EmptyStateCard(
-                        icon: "circle.hexagongrid",
-                        title: "No habits yet",
-                        message: "Pick an idea or name your own. Slide a tile to log it each day.",
-                        buttonTitle: "Add a habit",
-                        buttonAction: openAdd
+                        icon: "square.grid.2x2",
+                        title: goals.isEmpty ? "Start with one thing" : "Nothing daily yet",
+                        message: "Type a habit or a goal the way you'd say it. What you do often shows here, and everything fills your year.",
+                        buttonTitle: "Add something",
+                        buttonAction: onAdd
                     )
                 } else {
                     // No title or count over the grid: the strip's ring is the
                     // day's progress and its glass the day shown.
                     TodayHabitList(
-                        habits: habits,
+                        habits: shown,
                         layout: TodayLayout(rawValue: layoutRaw) ?? .tiles,
                         selectedDate: selectedDate,
                         isPastDay: !isViewingToday,
@@ -99,20 +120,7 @@ struct ContentView: View {
                         actions: actions(for:)
                     )
 
-                    // A finished day's report is the one thing left to do, so
-                    // it becomes the page's solid button instead of a link.
-                    if isViewingToday && todayIsPerfect {
-                        GlassButton(
-                            title: "Share today's report",
-                            icon: "square.and.arrow.up",
-                            style: .primary,
-                            size: .large,
-                            fullWidth: true
-                        ) {
-                            onShareReport(Date())
-                        }
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    } else if !isViewingToday {
+                    if !isViewingToday {
                         Button {
                             Haptics.selection()
                             backToToday()
@@ -123,8 +131,13 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+
+                if isViewingToday {
+                    DueGoals(goals: goals, today: dayTracker.today, onOpenDate: onOpenDate)
+                }
             }
             .pageContentInsets()
+            .homeZoom(isShown: isShown, hiddenScale: 0.4)
         }
         .refreshable { await refreshHealth() }
         .overlay {
@@ -135,25 +148,19 @@ struct ContentView: View {
             }
         }
         .motion(AppMotion.settle, value: undo?.id)
-        .motion(AppMotion.settle, value: todayIsPerfect)
         .onChange(of: todayIsPerfect) { wasPerfect, isPerfect in
             // Celebrate the log that finishes the day, never a page load.
             guard isPerfect, !wasPerfect, isViewingToday else { return }
             Haptics.celebrate()
             SoundEffects.perfectDay()
             celebration += 1
-            // The toast that followed the finishing log says so; the report
-            // button under the grid takes it from there.
+            // The toast that followed the finishing log says so; Send, right
+            // under the grid, takes it from there.
             if var last = undo, last.wasLogged, last.day.isToday {
                 last.completesDay = true
                 undo = last
             }
         }
-    }
-
-    private func openAdd() {
-        Haptics.light()
-        addingHabit = true
     }
 
     private func actions(for habit: Habit) -> HabitActions {
@@ -196,19 +203,19 @@ struct ContentView: View {
             .navigationDestination(item: $openHabit) { habit in
                 HabitDetailView(habit: habit)
             }
-            .navigationDestination(isPresented: $addingHabit) {
-                AddHabitView()
+            .navigationDestination(isPresented: $showHistory) {
+                HistoryView(onShareReport: onShareReport, onShareWeek: onShareWeek)
             }
             .navigationDestination(item: $editingHabit) { habit in
-                AddHabitView(habit: habit)
+                EditHabitView(habit: habit)
             }
             .sheet(item: $timerHabit) { habit in
                 TimerView(habit: habit)
             }
             // Full height: iOS 26 floats a shorter sheet clear of the
             // screen's edges, and this one should rise from the bottom.
-            .sheet(isPresented: $showDatePicker, onDismiss: anchorStrip) {
-                DateBrowserSheet(selectedDate: $selectedDate)
+            .sheet(isPresented: $showDatePicker, onDismiss: afterCalendar) {
+                DateBrowserSheet(selectedDate: $selectedDate) { opensHistory = true }
             }
             .sheet(isPresented: $showArrange) {
                 ArrangeHabitsSheet()
@@ -253,9 +260,14 @@ struct ContentView: View {
                 // Permission is requested lazily when a reminder is turned on.
                 await notifications.syncReminders(for: habits)
             }
-            .task(id: healthSources) {
+            .task(id: HealthNeeds(habits: healthSources, goals: goalSources, isWaiting: isAdding)) {
                 // Health is asked for only what habits read, never on a bare
                 // first launch. The add page asks first when one is saved.
+                guard !isAdding, !(healthSources.isEmpty && goalSources.isEmpty) else { return }
+                if !goalSources.isEmpty {
+                    await health.requestGoalAuthorization(for: goalSources)
+                    await health.syncHealthKitGoals(in: modelContext)
+                }
                 guard !healthSources.isEmpty else { return }
                 try? await health.requestAuthorization(for: healthSources)
                 await health.syncHealthKitHabits(in: modelContext)
@@ -282,6 +294,7 @@ struct ContentView: View {
                     WidgetSync.refresh(habits: habits, in: modelContext)
                     Task {
                         await health.syncHealthKitHabits(in: modelContext)
+                        await health.syncHealthKitGoals(in: modelContext)
                         health.startObservingHealthKitHabits(in: modelContext)
                         // Picks up permission grants made in iOS Settings and
                         // re-anchors interval reminder chains after time away.
@@ -296,88 +309,16 @@ struct ContentView: View {
     /// The month is the date control: tap it for the calendar. The week strip
     /// under it does the day-to-day browsing, so there is no separate title.
     private var topBar: some View {
-        HStack(alignment: .center) {
+        PageTopRow(onAdd: onAdd) {
             Button {
                 Haptics.light()
                 showDatePicker = true
             } label: {
-                // As big as fits beside the four doors: `.largeTitle`
-                // squeezes "September" past the scale floor.
-                HStack(spacing: 6) {
-                    Text(monthTitle)
-                        .font(.title.bold())
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    // The capsule's icon weight, in the accent the calendar
-                    // it opens wears.
-                    Image(systemName: "chevron.down")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(canvas.look.accent)
-                }
-                .frame(minHeight: AppLayout.minHitTarget)
-                .contentShape(.rect)
+                PageTopTitle(text: monthTitle)
             }
             .buttonStyle(GlassPressStyle())
-            .accessibilityLabel("\(monthTitle), pick a date")
-
-            Spacer(minLength: 8)
-
-            HStack(spacing: 0) {
-                // The day shown, so a browsed day shares its own report. It opens a
-                // sheet, so it leads; the three doors after it push pages.
-                Button { onShareReport(selectedDate) } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: AppLayout.minHitTarget, height: AppLayout.minHitTarget)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(GlassPressStyle())
-                .accessibilityLabel("Share report")
-
-                Button(action: openAdd) {
-                    Image(systemName: "plus")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .frame(width: AppLayout.minHitTarget, height: AppLayout.minHitTarget)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(GlassPressStyle())
-                .accessibilityLabel("Add habit")
-
-                NavigationLink {
-                    HistoryView(onShareReport: onShareReport, onShareWeek: onShareWeek)
-                } label: {
-                    Image(systemName: "clock")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: AppLayout.minHitTarget, height: AppLayout.minHitTarget)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(GlassPressStyle())
-                .simultaneousGesture(TapGesture().onEnded { Haptics.light() })
-                .accessibilityLabel("History")
-
-                NavigationLink {
-                    SettingsView()
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: AppLayout.minHitTarget, height: AppLayout.minHitTarget)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(GlassPressStyle())
-                .simultaneousGesture(TapGesture().onEnded { Haptics.light() })
-                .accessibilityLabel("Settings")
-            }
-            .padding(.horizontal, 2)
-            .headerGlass()
-            // Sized first, so the month shrinks instead of the doors.
-            .layoutPriority(1)
+            .accessibilityLabel("\(monthTitle), pick a date or open History")
         }
-        .padding(.top, 4)
     }
 
     /// "October", or "October 2025" outside the current year.
@@ -390,6 +331,13 @@ struct ContentView: View {
 
     private var stripEnd: Date {
         stripAnchor ?? dayTracker.today
+    }
+
+    private func afterCalendar() {
+        anchorStrip()
+        guard opensHistory else { return }
+        opensHistory = false
+        showHistory = true
     }
 
     /// After the calendar closes: keep the strip on this week when the picked
@@ -486,6 +434,7 @@ struct ContentView: View {
     private func refreshHealth() async {
         Haptics.light()
         await health.syncHealthKitHabits(in: modelContext)
+        await health.syncHealthKitGoals(in: modelContext)
     }
 }
 
@@ -529,12 +478,13 @@ struct UndoLog: Equatable {
 }
 
 #Preview {
+    @Previewable @State var day = Date.now
     let notifications = NotificationService()
     return NavigationStack {
-        ContentView()
+        ContentView(selectedDate: $day, goals: [], onAdd: {}, onOpenDate: { _ in })
             .background { AppBackground() }
     }
-    .modelContainer(for: [Habit.self, HabitCompletion.self], inMemory: true)
+    .modelContainer(for: [Habit.self, HabitCompletion.self, YearGoal.self, GoalEntry.self], inMemory: true)
     .environment(HealthKitService())
     .environment(notifications)
     .environment(TimerCenter(notifications: notifications))

@@ -395,7 +395,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Habit-Formed-Info.plist";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads steps, sleep, mindful minutes, and calories eaten and burned from Apple Health to update your habits and fill in your daily report.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads steps, distance, sleep, mindful minutes, calories, VO2 max and body fat from Apple Health to update your habits and goals and fill in your reports.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes or changes your Health data.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves your daily report cards to Photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -434,7 +434,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Habit-Formed-Info.plist";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads steps, sleep, mindful minutes, and calories eaten and burned from Apple Health to update your habits and fill in your daily report.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads steps, distance, sleep, mindful minutes, calories, VO2 max and body fat from Apple Health to update your habits and goals and fill in your reports.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes or changes your Health data.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves your daily report cards to Photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

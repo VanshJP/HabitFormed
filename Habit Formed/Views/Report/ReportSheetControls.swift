@@ -95,26 +95,93 @@ struct ReportEditButton: View {
 
 // MARK: - Send
 
-/// Text it and Share. The card goes alone, with no message typed under it,
-/// so a friend gets one image they can forward as is. `render` draws the
-/// full-size card at the moment of sending.
+/// Text it and Share, plus a rail of saved friends or iMessage
+/// groups so sending a card to your accountability chat takes one tap with
+/// recipients pre-filled.
 struct ReportSendBar: View {
+    var groups: [AccountabilityGroup] = []
+    var onManageGroups: (() -> Void)? = nil
     let render: () -> UIImage?
 
     var body: some View {
-        HStack(spacing: 10) {
-            if MessageComposer.canSend {
-                GlassButton(title: "Text it", icon: "message.fill", style: .secondary, size: .large, fullWidth: true) {
+        VStack(spacing: 8) {
+            if !groups.isEmpty || onManageGroups != nil {
+                groupRail
+            }
+
+            HStack(spacing: 10) {
+                if MessageComposer.canSend {
+                    GlassButton(title: "Text it", icon: "message.fill", style: .secondary, size: .large, fullWidth: true) {
+                        guard let image = render() else { return }
+                        Haptics.medium()
+                        MessageComposer.shared.present(image: image)
+                    }
+                }
+                GlassButton(title: "Share", icon: "square.and.arrow.up", style: .primary, size: .large, fullWidth: true) {
                     guard let image = render() else { return }
                     Haptics.medium()
-                    MessageComposer.shared.present(image: image)
+                    SharePresenter.present(image: image)
                 }
             }
-            GlassButton(title: "Share", icon: "square.and.arrow.up", style: .primary, size: .large, fullWidth: true) {
-                guard let image = render() else { return }
-                Haptics.medium()
-                SharePresenter.present(image: image)
+        }
+    }
+
+    private var groupRail: some View {
+        ScrollView(.horizontal) {
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(groups) { group in
+                        Button {
+                            send(to: group)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: group.members.count > 1 ? "person.3.fill" : "message.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(AppColors.brandBright)
+                                Text("Text \(group.name)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 32)
+                            .controlChrome(in: Capsule())
+                        }
+                        .buttonStyle(GlassPressStyle())
+                    }
+
+                    if let onManageGroups {
+                        Button {
+                            Haptics.light()
+                            onManageGroups()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: groups.isEmpty ? "person.2.badge.plus" : "plus")
+                                    .font(.caption2.weight(.semibold))
+                                Text(groups.isEmpty ? "Save a friend or group" : "Groups")
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 32)
+                            .controlChrome(in: Capsule())
+                        }
+                        .buttonStyle(GlassPressStyle())
+                    }
+                }
             }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func send(to group: AccountabilityGroup) {
+        guard let image = render() else { return }
+        Haptics.medium()
+        if MessageComposer.canSend {
+            MessageComposer.shared.present(image: image, recipients: group.handles)
+        } else {
+            SharePresenter.present(image: image)
         }
     }
 }

@@ -223,6 +223,13 @@ final class Habit {
     /// (1 is Sunday). Empty is every day.
     var reminderWeekdaysRaw: String = ""
 
+    /// Days in a row that finish this habit ("30 days without caffeine"), or
+    /// 0 for one that goes on.
+    var runTarget: Int = 0
+    /// The day its run was made. From the next day it asks nothing and leaves
+    /// Today, the widget and the reminders; its history stays.
+    var endedOn: Date?
+
     @Relationship(deleteRule: .cascade, inverse: \HabitCompletion.habit)
     var completions: [HabitCompletion]? = []
 
@@ -298,6 +305,7 @@ final class Habit {
             weeklyTarget: weeklyTarget,
             intervalDays: intervalDays,
             createdAt: createdAt,
+            endedOn: endedOn,
             timeZone: TimeZone.current.identifier
         )
         if let cached = Self.trackCache[id], cached.key == key { return cached.track }
@@ -307,6 +315,7 @@ final class Habit {
             weeklyTarget: weeklyTarget,
             intervalDays: intervalDays,
             firstDay: createdAt.startOfDay,
+            lastDay: endedOn?.startOfDay,
             logDays: Set(dates.map(\.startOfDay))
         )
         Self.trackCache[id] = (key, track)
@@ -322,6 +331,7 @@ final class Habit {
         let weeklyTarget: Int
         let intervalDays: Int
         let createdAt: Date
+        let endedOn: Date?
         let timeZone: String
     }
 
@@ -391,8 +401,29 @@ final class Habit {
         entry.loggedAt = time
         entry.followedReminder = Self.follows(learned, at: time, on: day)
         context.insert(entry)
+        settleRun()
         try? context.save()
         return entry
+    }
+
+    /// Ends a habit whose run is made, or starts it again when a log that
+    /// made it is taken back.
+    private func settleRun() {
+        guard runTarget > 0 else { return }
+        let days = Set(completionDates.map(\.startOfDay))
+        endedOn = GoalMath.longestRun(days) >= runTarget ? days.max() : nil
+    }
+
+    /// Changes how many days in a row finish it.
+    func setRun(_ days: Int, in context: ModelContext) {
+        runTarget = days
+        settleRun()
+        try? context.save()
+    }
+
+    /// Still asked for on `day`: not finished before it.
+    func isActive(on day: Date) -> Bool {
+        endedOn.map { day.startOfDay <= $0 } ?? true
     }
 
     /// True when `time`, on `day` itself, falls within
@@ -408,8 +439,10 @@ final class Habit {
     func removeLog(on day: Date, in context: ModelContext) {
         let range = day.dayRange
         for entry in (completions ?? []) where range.contains(entry.date) {
+            entry.habit = nil
             context.delete(entry)
         }
+        settleRun()
         try? context.save()
     }
 

@@ -118,7 +118,7 @@ enum HealthKitError: LocalizedError {
 
 @Observable
 final class HealthKitService {
-    private let store = HKHealthStore()
+    let store = HKHealthStore()
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
     var hasRequestedAuthorization: Bool = false
@@ -528,7 +528,7 @@ final class HealthKitService {
 
     // MARK: - Query helpers
 
-    private func sumQuantity(type: HKQuantityType, unit: HKUnit, start: Date, end: Date) async -> Double? {
+    func sumQuantity(type: HKQuantityType, unit: HKUnit, start: Date, end: Date) async -> Double? {
         await withCheckedContinuation { cont in
             let pred = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
             let q = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: pred, options: .cumulativeSum) { _, stats, _ in
@@ -556,7 +556,7 @@ final class HealthKitService {
 
     /// Each asleep sample's span (core, deep, REM or unspecified), or nil
     /// when Health has no answer.
-    private func asleepSpans(type: HKCategoryType, start: Date, end: Date) async -> [DateInterval]? {
+    func asleepSpans(type: HKCategoryType, start: Date, end: Date) async -> [DateInterval]? {
         await withCheckedContinuation { cont in
             let pred = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
             let q = HKSampleQuery(sampleType: type, predicate: pred, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, error in

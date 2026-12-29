@@ -13,6 +13,9 @@ struct ReportContentTool: View {
     @Query(sort: [SortDescriptor(\Habit.sortOrder), SortDescriptor(\Habit.createdAt)])
     private var habits: [Habit]
 
+    @Query(sort: \YearGoal.createdAt) private var goals: [YearGoal]
+
+    @AppStorage(AppPreferences.reportYearLayout) private var yearLayoutRaw = YearLayout.board.rawValue
     @AppStorage(AppPreferences.reporterName) private var reporterName = ""
     @AppStorage(AppPreferences.reportHiddenHabits) private var hiddenRaw = ""
     @AppStorage(AppPreferences.reportShowStreaks) private var showStreaks = true
@@ -32,10 +35,15 @@ struct ReportContentTool: View {
             if let note {
                 ReportNoteField(note: note)
             }
-            if !habits.isEmpty {
+            if !habits.isEmpty || showsBoard {
                 chipBand {
+                    if showsBoard {
+                        ForEach(goals) { goal in
+                            ToggleChip(title: goal.title, icon: goal.symbol, tint: goal.color, isOn: includes(goal.id))
+                        }
+                    }
                     ForEach(habits) { habit in
-                        ToggleChip(title: habit.title, icon: habit.symbol, tint: habit.color, isOn: includes(habit))
+                        ToggleChip(title: habit.title, icon: habit.symbol, tint: habit.color, isOn: includes(habit.id))
                     }
                 }
             }
@@ -66,8 +74,13 @@ struct ReportContentTool: View {
         switch scope {
         case .day: return layout != .minimal
         case .week: return false
-        case .year: return true
+        case .year: return !showsBoard
         }
+    }
+
+    /// The year as its board, where goals can be left out too.
+    private var showsBoard: Bool {
+        scope == .year && (YearLayout(rawValue: yearLayoutRaw) ?? .board) == .board
     }
 
     /// A band of chips on the panel. Their hit frames sit 5pt clear of the
@@ -91,12 +104,12 @@ struct ReportContentTool: View {
         )
     }
 
-    private func includes(_ habit: Habit) -> Binding<Bool> {
+    private func includes(_ id: UUID) -> Binding<Bool> {
         Binding(
-            get: { !ReportOptions.hiddenIDs(from: hiddenRaw).contains(habit.id) },
+            get: { !ReportOptions.hiddenIDs(from: hiddenRaw).contains(id) },
             set: { isOn in
                 var hidden = ReportOptions.hiddenIDs(from: hiddenRaw)
-                if isOn { hidden.remove(habit.id) } else { hidden.insert(habit.id) }
+                if isOn { hidden.remove(id) } else { hidden.insert(id) }
                 hiddenRaw = ReportOptions.raw(from: hidden)
             }
         )

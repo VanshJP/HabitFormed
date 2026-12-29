@@ -38,6 +38,8 @@ struct Habit_FormedApp: App {
         let schema = Schema([
             Habit.self,
             HabitCompletion.self,
+            YearGoal.self,
+            GoalEntry.self,
         ])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

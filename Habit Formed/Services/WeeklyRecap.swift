@@ -63,7 +63,7 @@ enum WeeklyRecapBuilder {
     ///   - hidden: habits the person keeps off their cards.
     static func build(habits: [Habit], ending end: Date, name: String, hidden: Set<UUID>) -> WeeklyRecap {
         let end = end.startOfDay
-        let included = habits.filter { !hidden.contains($0.id) }
+        let included = habits.filter { !hidden.contains($0.id) && $0.isActive(on: end.adding(days: -6)) }
         let tracks = included.map(\.track)
         let days = DayLedger.summaries(endingOn: end, count: 7, tracks: tracks)
         let previous = DayLedger.summaries(endingOn: end.adding(days: -7), count: 7, tracks: tracks)

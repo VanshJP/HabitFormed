@@ -26,21 +26,22 @@ struct HabitEntity: AppEntity {
 /// loosely, so "piano" finds "Practice piano".
 struct HabitEntityQuery: EntityStringQuery {
     func entities(for identifiers: [UUID]) async throws -> [HabitEntity] {
-        try await allHabits().filter { identifiers.contains($0.id) }
+        try await habits().filter { identifiers.contains($0.id) }
     }
 
     func suggestedEntities() async throws -> [HabitEntity] {
-        try await allHabits()
+        try await habits()
     }
 
     func entities(matching string: String) async throws -> [HabitEntity] {
-        try await allHabits().filter { $0.title.localizedStandardContains(string) }
+        try await habits().filter { $0.title.localizedStandardContains(string) }
     }
 
+    /// Every habit still asked for; a run already made has nothing to log.
     @MainActor
-    private func allHabits() throws -> [HabitEntity] {
+    private func habits() throws -> [HabitEntity] {
         let context = Habit_FormedApp.sharedModelContainer.mainContext
         let descriptor = FetchDescriptor<Habit>(sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)])
-        return try context.fetch(descriptor).map(HabitEntity.init)
+        return try context.fetch(descriptor).filter { $0.isActive(on: Date()) }.map(HabitEntity.init)
     }
 }

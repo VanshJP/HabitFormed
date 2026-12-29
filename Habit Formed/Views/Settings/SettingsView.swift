@@ -15,12 +15,14 @@ struct SettingsView: View {
     @AppStorage(AppPreferences.reportReminderHour) private var reminderHour = 21
     @AppStorage(AppPreferences.reportReminderMinute) private var reminderMinute = 0
     @AppStorage(AppPreferences.recapReminderEnabled) private var recapOn = false
+    @AppStorage(AppPreferences.accountabilityGroups) private var groupsRaw = ""
 
     @Query(sort: [SortDescriptor(\Habit.sortOrder), SortDescriptor(\Habit.createdAt)])
     private var habits: [Habit]
 
     @State private var showArrange = false
     @State private var showReportCard = false
+    @State private var showGroups = false
 
     var body: some View {
         PageScrollView {
@@ -38,6 +40,7 @@ struct SettingsView: View {
         .pageTopBar("Settings")
         .sheet(isPresented: $showArrange) { ArrangeHabitsSheet() }
         .sheet(isPresented: $showReportCard) { ReportSheet(day: Date(), isPreset: true) }
+        .sheet(isPresented: $showGroups) { AccountabilityGroupsSheet() }
         .onChange(of: reminderOn) { _, isOn in
             // Turning it on lands it just after the day usually wraps up.
             if isOn, let suggested = suggestedReminder {
@@ -91,6 +94,19 @@ struct SettingsView: View {
                     showReportCard = true
                 } label: {
                     SettingsRow("Report style", icon: "rectangle.portrait", trailing: .chevron)
+                }
+                .buttonStyle(RowPressStyle())
+                Button {
+                    Haptics.light()
+                    showGroups = true
+                } label: {
+                    let count = AccountabilityGroupStore.decode(groupsRaw).count
+                    SettingsRow(
+                        "Friends and groups",
+                        icon: "message",
+                        caption: count == 0 ? "Send them a report in one tap" : (count == 1 ? "1 saved" : "\(count) saved"),
+                        trailing: .chevron
+                    )
                 }
                 .buttonStyle(RowPressStyle())
                 SettingsRow("Daily reminder", icon: "bell", caption: reminderCaption, accessoryIsLabelled: true) {

@@ -39,15 +39,16 @@ struct ReportDayLayoutTool: View {
     }
 }
 
-/// The studio's layouts for the year: the days as pixels or as months.
+/// The studio's layouts for the year: its board, or its days as pixels or
+/// months.
 struct ReportYearLayoutTool: View {
     let year: YearReport
     let options: ReportOptions
 
-    @AppStorage(AppPreferences.reportYearLayout) private var layoutRaw = YearLayout.pixels.rawValue
+    @AppStorage(AppPreferences.reportYearLayout) private var layoutRaw = YearLayout.board.rawValue
 
     var body: some View {
-        let layout = YearLayout(rawValue: layoutRaw) ?? .pixels
+        let layout = YearLayout(rawValue: layoutRaw) ?? .board
         ReportLayoutGallery(
             items: YearLayout.allCases,
             selection: Binding(get: { layout }, set: { layoutRaw = $0.rawValue }),
