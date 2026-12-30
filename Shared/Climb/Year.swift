@@ -1,0 +1,33 @@
+import Foundation
+
+/// The year since you began, a day at a time.
+nonisolated struct Year: Equatable, Sendable {
+    /// How many steps each of its days holds.
+    var days: [Int]
+    /// The place of today among them.
+    var today: Int
+
+    var total: Int { days.reduce(0, +) }
+    /// What today added.
+    var added: Int { days[safe: today] ?? 0 }
+
+    static let length = 365
+}
+
+nonisolated extension [Climb] {
+    /// Counted from the first day of the first goal, and round again each year
+    /// after, so nothing is swept away on a January first.
+    func year(on date: Date, calendar: Calendar = .current) -> Year {
+        let today = calendar.startOfDay(for: date)
+        let steps = flatMap(\.steps).map(\.day)
+        let first = Swift.min(steps.min() ?? today, map(\.startsOn).min() ?? today, today)
+        let gone = calendar.days(from: first, to: today) / Year.length * Year.length
+        let start = calendar.date(byAdding: .day, value: gone, to: calendar.startOfDay(for: first)) ?? first
+        var days = Array<Int>(repeating: 0, count: Year.length)
+        for step in steps {
+            let day = calendar.days(from: start, to: step)
+            if days.indices.contains(day) { days[day] += 1 }
+        }
+        return Year(days: days, today: calendar.days(from: start, to: today))
+    }
+}

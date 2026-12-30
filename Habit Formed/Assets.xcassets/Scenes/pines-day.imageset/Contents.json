@@ -1,8 +1,0 @@
-{
-  "images" : [
-    { "filename" : "iphone.heic", "idiom" : "iphone", "scale" : "3x" },
-    { "filename" : "ipad.heic", "idiom" : "ipad", "scale" : "2x" }
-  ],
-  "info" : { "author" : "xcode", "version" : 1 },
-  "properties" : { "compression-type" : "lossy" }
-}

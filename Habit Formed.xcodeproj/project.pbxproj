@@ -20,6 +20,13 @@
 			remoteGlobalIDString = BBF9E9A82FA0468A00A88A8F;
 			remoteInfo = "Habit Formed WidgetExtension";
 		};
+		C0DE00000000000000000009 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BBCC56CD2F9FE83D00B05D15 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BBCC56D42F9FE83D00B05D15;
+			remoteInfo = "Habit Formed";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -41,21 +48,10 @@
 		BBF9E9A92FA0468A00A88A8F /* Habit Formed WidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Habit Formed WidgetExtension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		BBF9E9AB2FA0468A00A88A8F /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		BBF9E9AD2FA0468A00A88A8F /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		C0DE00000000000000000004 /* Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		BBA1B2C3D4E5F60711223344 /* Exceptions for "Habit Formed Widget" folder in "Habit Formed" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Assets.xcassets,
-				Habit_Formed_WidgetBundle.swift,
-				Habit_Formed_WidgetLiveActivity.swift,
-				Info.plist,
-				TodayWidget.swift,
-				TodayWidgetViews.swift,
-			);
-			target = BBCC56D42F9FE83D00B05D15 /* Habit Formed */;
-		};
 		BBF9E9C12FA0468B00A88A8F /* Exceptions for "Habit Formed Widget" folder in "Habit Formed WidgetExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -74,10 +70,19 @@
 		BBF9E9AF2FA0468A00A88A8F /* Habit Formed Widget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				BBA1B2C3D4E5F60711223344 /* Exceptions for "Habit Formed Widget" folder in "Habit Formed" target */,
 				BBF9E9C12FA0468B00A88A8F /* Exceptions for "Habit Formed Widget" folder in "Habit Formed WidgetExtension" target */,
 			);
 			path = "Habit Formed Widget";
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000001 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000002 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -99,14 +104,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE00000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		BBCC56CC2F9FE83D00B05D15 = {
 			isa = PBXGroup;
 			children = (
+				C0DE00000000000000000001 /* Shared */,
 				BBCC56D72F9FE83D00B05D15 /* Habit Formed */,
 				BBF9E9AF2FA0468A00A88A8F /* Habit Formed Widget */,
+				C0DE00000000000000000002 /* Tests */,
 				BBF9E9AA2FA0468A00A88A8F /* Frameworks */,
 				BBCC56D62F9FE83D00B05D15 /* Products */,
 			);
@@ -117,6 +131,7 @@
 			children = (
 				BBCC56D52F9FE83D00B05D15 /* Habit Formed.app */,
 				BBF9E9A92FA0468A00A88A8F /* Habit Formed WidgetExtension.appex */,
+				C0DE00000000000000000004 /* Tests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -149,7 +164,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				BBCC56D72F9FE83D00B05D15 /* Habit Formed */,
-				BBF9E9AF2FA0468A00A88A8F /* Habit Formed Widget */,
+				C0DE00000000000000000001 /* Shared */,
 			);
 			name = "Habit Formed";
 			packageProductDependencies = (
@@ -172,6 +187,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				BBF9E9AF2FA0468A00A88A8F /* Habit Formed Widget */,
+				C0DE00000000000000000001 /* Shared */,
 			);
 			name = "Habit Formed WidgetExtension";
 			packageProductDependencies = (
@@ -179,6 +195,29 @@
 			productName = "Habit Formed WidgetExtension";
 			productReference = BBF9E9A92FA0468A00A88A8F /* Habit Formed WidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		C0DE00000000000000000003 /* Tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE0000000000000000000A /* Build configuration list for PBXNativeTarget "Tests" */;
+			buildPhases = (
+				C0DE00000000000000000005 /* Sources */,
+				C0DE00000000000000000006 /* Frameworks */,
+				C0DE00000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DE00000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000002 /* Tests */,
+			);
+			name = Tests;
+			packageProductDependencies = (
+			);
+			productName = Tests;
+			productReference = C0DE00000000000000000004 /* Tests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -195,6 +234,10 @@
 					};
 					BBF9E9A82FA0468A00A88A8F = {
 						CreatedOnToolsVersion = 26.4.1;
+					};
+					C0DE00000000000000000003 = {
+						CreatedOnToolsVersion = 27.3;
+						TestTargetID = BBCC56D42F9FE83D00B05D15;
 					};
 				};
 			};
@@ -214,6 +257,7 @@
 			targets = (
 				BBCC56D42F9FE83D00B05D15 /* Habit Formed */,
 				BBF9E9A82FA0468A00A88A8F /* Habit Formed WidgetExtension */,
+				C0DE00000000000000000003 /* Tests */,
 			);
 		};
 /* End PBXProject section */
@@ -227,6 +271,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BBF9E9A72FA0468A00A88A8F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -250,6 +301,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE00000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -257,6 +315,11 @@
 			isa = PBXTargetDependency;
 			target = BBF9E9A82FA0468A00A88A8F /* Habit Formed WidgetExtension */;
 			targetProxy = BBF9E9BB2FA0468B00A88A8F /* PBXContainerItemProxy */;
+		};
+		C0DE00000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BBCC56D42F9FE83D00B05D15 /* Habit Formed */;
+			targetProxy = C0DE00000000000000000009 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -395,15 +458,13 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Habit-Formed-Info.plist";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads steps, distance, sleep, mindful minutes, calories, VO2 max and body fat from Apple Health to update your habits and goals and fill in your reports.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes or changes your Health data.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves your daily report cards to Photos when you ask it to.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads your workouts and mindful minutes to check off steps for you.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes to it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "So you can say what you did.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves a card to Photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -434,15 +495,13 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Habit-Formed-Info.plist";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads steps, distance, sleep, mindful minutes, calories, VO2 max and body fat from Apple Health to update your habits and goals and fill in your reports.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes or changes your Health data.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves your daily report cards to Photos when you ask it to.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads your workouts and mindful minutes to check off steps for you.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes to it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "So you can say what you did.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves a card to Photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -486,6 +545,7 @@
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
@@ -518,11 +578,56 @@
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C0DE0000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F9MZJ6MU5W;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.vansh.Habit-Formed.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Habit Formed.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Habit Formed";
+			};
+			name = Debug;
+		};
+		C0DE0000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = F9MZJ6MU5W;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.vansh.Habit-Formed.Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Habit Formed.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Habit Formed";
 			};
 			name = Release;
 		};
@@ -552,6 +657,15 @@
 			buildConfigurations = (
 				BBF9E9BF2FA0468B00A88A8F /* Debug */,
 				BBF9E9C02FA0468B00A88A8F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE0000000000000000000A /* Build configuration list for PBXNativeTarget "Tests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE0000000000000000000B /* Debug */,
+				C0DE0000000000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
