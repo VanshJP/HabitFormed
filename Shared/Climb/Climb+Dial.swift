@@ -39,11 +39,8 @@ nonisolated extension Climb {
 
     /// A sum, with what it came to before the day began.
     private func since(_ today: Date, calendar: Calendar, _ sum: (Climb) -> Dial) -> Dial {
-        var before = self, dial = sum(self)
-        before.steps.removeAll { $0.day == today }
-        before.readings.removeAll { calendar.isDate($0.at, inSameDayAs: today) }
-        if let done = summitedAt, calendar.isDate(done, inSameDayAs: today) { before.summitedAt = nil }
-        let was = sum(before)
+        var dial = sum(self)
+        let was = sum(before(today, calendar: calendar))
         if was.way == dial.way, dial.way == .level || dial.way == .left && was.value >= dial.value { dial.morning = was.value }
         return dial
     }
@@ -128,7 +125,7 @@ nonisolated extension Climb {
         let words = number.words.isEmpty ? going.firstUppercased : "\(number.words), \(going)"
         let short = number.isMoney ? number.unit + text : number.isTime || number.unit.isEmpty ? text
             : number.unit == "%" ? text + "%" : "\(text) \(now == 1 ? Dial.single(number.unit) : number.unit)"
-        return Dial(value: now, notch: notch, way: .level, words: words, text: text, short: short, isTime: number.isTime,
+        return Dial(value: now, notch: notch, way: .level, words: words, text: text, short: short, plain: number.words, isTime: number.isTime,
                     isWeighed: notch == 0.1 && ["lb", "kg", "%"].contains(number.unit))
     }
 
@@ -136,10 +133,7 @@ nonisolated extension Climb {
         // A marathon is not chased a second at a time.
         if number.isTime { return number.target >= 3_600 ? 60 : 1 }
         // Weight on a bar moves a plate at a time.
-        let lifts = ["Bench", "Squat", "Deadlift", "Press"]
-        if legs.contains(where: { leg in leg.gate != nil && lifts.contains { leg.title.hasPrefix($0) } }) {
-            return number.unit == "kg" ? 2.5 : 5
-        }
+        if isLift { return number.unit == "kg" ? 2.5 : 5 }
         if ["lb", "kg", "%", "hours"].contains(number.unit) { return 0.1 }
         let size = max(abs(number.target), abs(now))
         if number.isMoney { return size < 2_000 ? 1 : size < 20_000 ? 100 : 1_000 }

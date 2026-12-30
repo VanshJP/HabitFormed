@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "What do you want from 2027?" The drums roll to the plan's number as it is
-/// typed, before anything is pressed.
+/// "What do you want from 2027?" A key comes up with the step it will mostly
+/// take as it is typed, before anything is pressed.
 struct GoalQuestion: View {
     @Bindable var draft: GoalDraft
 
@@ -14,21 +14,19 @@ struct GoalQuestion: View {
                 .font(.face(.body)).foregroundStyle(palette.quiet)
                 .accessibilityAddTraits(.isHeader)
             field.padding(.top, 8)
-            Spacer(minLength: 0).frame(maxHeight: 16)
-            InstrumentFace(instrument: draft.glimpse?.instrument ?? .wheel(Drums(0)), unit: 76)
-                .frame(height: 166)
-                .motion(Motion.roll, value: draft.glimpse)
-            VStack(spacing: 1) {
-                Text(draft.glimpse?.step ?? " ").font(.face(.body))
-                Text(draft.glimpse?.amount ?? " ").font(.face(.small)).foregroundStyle(palette.quiet)
-            }
-            .contentTransition(.opacity)
-            .motion(Motion.quick, value: draft.glimpse)
+            Spacer(minLength: 10)
+            // Blank and down until there is something to do.
+            StepKey(words: draft.glimpse?.step ?? "", detail: draft.glimpse?.amount, press: draft.glimpse == nil ? 1 : 0, lamp: 0)
+                .contentTransition(.opacity)
+                .motion(Motion.lift, value: draft.glimpse)
+                .frame(maxWidth: Metrics.bench)
+                .accessibilityElement(children: .combine)
+                .accessibilityHidden(draft.glimpse == nil)
             Spacer(minLength: 10)
             Button(action: next) {
                 Text(draft.isThinking ? "Making a plan" : "Next").contentTransition(.opacity)
             }
-            .buttonStyle(.flag)
+            .buttonStyle(.solid)
             .disabled(draft.trimmed.isEmpty || draft.isThinking)
         }
         .multilineTextAlignment(.center)
@@ -37,7 +35,7 @@ struct GoalQuestion: View {
         .padding(.bottom, 14)
         .frame(maxWidth: Metrics.column)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { isTyping = true }
+        .onAppear { isTyping = draft.plan == nil && !draft.isThinking }
         // Said by voice, it is thinking before a key is touched.
         .onChange(of: draft.isThinking, initial: true) { if draft.isThinking { isTyping = false } }
     }

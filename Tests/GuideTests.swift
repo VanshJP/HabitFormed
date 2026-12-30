@@ -26,7 +26,9 @@ func holds(_ plan: Plan, _ label: String, underway: Bool = false) {
         #expect(!leg.title.hasSuffix("."), "\(label): \(leg.title)")
         #expect(leg.times >= 1 && (0...7).contains(leg.perWeek), "\(label): \(leg.title) x\(leg.times)")
     }
-    if let first = plan.legs.first, !underway { #expect(first.perWeek == 0 || first.times <= 30, "\(label): starts long") }
+    // A weight starts on the scale, which is quick, whatever its first step is.
+    let isWeighed = ["lb", "kg", "%"].contains(plan.number?.unit) && climb(plan).isGivenByHand
+    if let first = plan.legs.first, !underway, !isWeighed { #expect(first.perWeek == 0 || first.times <= 30, "\(label): starts long") }
     if days > 7 {
         #expect(!climb(plan).isLate(on: start), "\(label): late at \(days) days")
     }

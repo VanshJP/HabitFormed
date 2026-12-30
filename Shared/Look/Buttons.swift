@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The one thing to press on a screen, in your colour. Never two at once.
-struct FlagButtonStyle: ButtonStyle {
+/// The one thing to press on a screen. Never two at once.
+struct SolidButtonStyle: ButtonStyle {
     /// As wide as its words, or as wide as the page.
     var isWide = true
 
@@ -12,13 +12,12 @@ struct FlagButtonStyle: ButtonStyle {
         configuration.label
             .font(.face(.body)).fontWeight(.semibold)
             .monospacedDigit()
-            .foregroundStyle(palette.onFlag)
+            .foregroundStyle(isEnabled ? palette.panel : palette.quiet)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 24)
             .padding(.vertical, 10)
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 54 : Metrics.touch)
-            .background(palette.flag, in: .capsule)
-            .opacity(isEnabled ? 1 : 0.35)
+            .background(palette.ink.opacity(isEnabled ? 1 : 0.1), in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .motion(Motion.quick, value: configuration.isPressed)
     }
@@ -38,9 +37,9 @@ struct WordsButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == FlagButtonStyle {
-    static var flag: FlagButtonStyle { .init() }
-    static var smallFlag: FlagButtonStyle { .init(isWide: false) }
+extension ButtonStyle where Self == SolidButtonStyle {
+    static var solid: SolidButtonStyle { .init() }
+    static var smallSolid: SolidButtonStyle { .init(isWide: false) }
 }
 
 extension ButtonStyle where Self == WordsButtonStyle {

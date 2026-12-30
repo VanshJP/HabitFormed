@@ -31,6 +31,7 @@ def slot(name):
     if name.startswith("wheel"):
         n = int(name[5:])
         return rounded(min(1.2 * n, 3.5) / 2, .75, CORNER)
+    if name.startswith("bar"): return rounded(1.75, .36, CORNER)
     return np.hypot(x, y) - .75 if name.startswith("key") else rounded(1.75, .5, CORNER)
 
 
@@ -58,9 +59,12 @@ def read(name, look, part):
 def save(image, title, look, scale=1):
     """One image set per picture, with its day and night in it."""
     folder = f"{out}/{title}.imageset"; os.makedirs(folder, exist_ok=True)
+    # A bar is stretched between its corners, so its pictures are told their size: 402 points by 260.
+    size = {}
+    if title.startswith("bar"): scale, size = (1, {"scale": "3x"}) if scale == 1 else (2 / 3, {"scale": "2x"})
     if scale != 1: image = image.resize((round(W * scale), round(H * scale)), Image.LANCZOS)
     image.save(f"{folder}/{look}.png")
-    images = [{"idiom": "universal", "filename": f"{f}.png"} | ({"appearances": [{"appearance": "luminosity", "value": "dark"}]} if f == "night" else {})
+    images = [{"idiom": "universal", "filename": f"{f}.png"} | size | ({"appearances": [{"appearance": "luminosity", "value": "dark"}]} if f == "night" else {})
               for f in ("day", "night") if os.path.exists(f"{folder}/{f}.png")]
     # iOS 26 reads the soft edges of a lossy picture wrongly, and draws them as a white halo.
     json.dump({"images": images, "info": {"author": "xcode", "version": 1}, "properties": {"compression-type": "lossy" if image.mode == "L" else "lossless"}}, open(f"{folder}/Contents.json", "w"), indent=2)
@@ -101,6 +105,11 @@ def develop(name, look):
     # Past its edge a part goes on as it was, so nothing dark creeps in from outside.
     whole = np.maximum(soft(cover, 1.4), 1e-3)
     fell, gleam = (soft(a * PART[look] ** k, 1.4) / whole / far for a, k in ((lit * ALBEDO[look], 1), (shine, 0)))
+    if name.startswith("bar"):
+        # The few rows that are stretched to make it taller have no grain, or it would show as streaks.
+        k = np.ones(61) / 61; ease = smooth(np.minimum(X[0] - 200, 920 - X[0]) / 60)
+        for part in (fell, gleam):
+            for row in part[441:459]: row += (np.convolve(row, k, "same") - row) * ease
     fell = tone(fell, look) / pale
     # The brightest of it is let down gently, as film does.
     save(grey(np.where(fell > KNEE, KNEE + (1 - KNEE) * (1 - np.exp((KNEE - fell) / (1 - KNEE))), fell)), f"{name}-lit", look, .5)
@@ -124,4 +133,4 @@ os.makedirs(out, exist_ok=True)
 json.dump({"info": {"author": "xcode", "version": 1}}, open(f"{out}/Contents.json", "w"), indent=2)
 done = sorted({tuple(f[:-4].rsplit("-", 2)[:2]) for f in os.listdir(raw) if f.endswith("-base.raw")})
 for name, look in done: develop(name, look)
-for look in {l for _, l in done}: shade(look)
+for look in {l for n, l in done if n == "week-up"}: shade(look)

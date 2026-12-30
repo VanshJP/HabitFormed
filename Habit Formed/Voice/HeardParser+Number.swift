@@ -97,7 +97,8 @@ nonisolated extension HeardParser {
         var value = Amounts(clause, unit: unit).value(for: unit)
         let one = String(unit.dropLast())
         if value == nil, Pattern(#"\b(a|an|another|my first)( new)? "# + one + #"\b"#).matches(said), Self.added.matches(said) { value = 1 }
-        guard let value else { return step(goal, clause, day) }
+        // "Shipped one thing users asked for" is its step, not one more user.
+        guard let value, !goal.climb.legs.contains(where: { Legs.isSaid($0, clause) }) else { return step(goal, clause, day) }
         if Pattern(#"\blost\b"#).matches(said) { return changed(goal, -value, clause, day) }
         if Self.standing.matches(said) { return .found([reading(value, goal, clause, day)]) }
         if Self.added.matches(said) && value < max(goal.climb.numberNow, 50) || value < goal.climb.numberNow * 0.8 {

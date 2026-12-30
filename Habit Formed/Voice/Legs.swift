@@ -8,6 +8,12 @@ nonisolated enum Legs {
         return Set(words.map(\.stem)).intersection(clause.stems).subtracting(Lexicon.stops).subtracting(["#"])
     }
 
+    /// Said back word for word, whatever number is in it.
+    static func isSaid(_ leg: Climb.Leg, _ clause: Clause) -> Bool {
+        let own = shared(leg, Clause(leg.title))
+        return own.count >= 3 && own.isSubset(of: shared(leg, clause))
+    }
+
     private static func fits(_ leg: Climb.Leg, _ clause: Clause) -> Bool {
         let tags = Lexicon.tags(of: clause.words)
         return !shared(leg, clause).isEmpty || (leg.health.map { tags.contains(Lexicon.tag(of: $0)) } ?? false)
@@ -26,6 +32,7 @@ nonisolated enum Legs {
     static func choose(_ climb: Climb, _ clause: Clause, pacedOnly: Bool = false) -> Climb.Leg? {
         guard let current = climb.currentLeg else { return nil }
         let open = climb.legs.filter { !climb.isDone($0) }
+        if !pacedOnly, let said = open.first(where: { isSaid($0, clause) }) { return said }
         if let once = open.first(where: { $0.isOnce && names($0, clause, in: climb) && (!pacedOnly || $0.id == current.id) }) { return once }
         let paced = open.filter { !$0.isOnce }
         if !current.isOnce, fits(current, clause) { return current }

@@ -27,7 +27,7 @@ struct LegEditor: View {
                 TimesStepper(times: $leg.times, perWeek: leg.perWeek, everyDays: leg.everyDays)
             }
             VStack(spacing: 4) {
-                Button("Done") { dismiss() }.buttonStyle(.flag)
+                Button("Done") { dismiss() }.buttonStyle(.solid)
                     .disabled(leg.title.trimmed.isEmpty)
                 if let remove {
                     Button("Remove this step") {

@@ -64,21 +64,33 @@ struct GoalPlan: View {
             .accessibilityHint("Changes the goal")
 
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 5) { facts(plan) }
-                VStack(spacing: 0) { facts(plan) }
+                HStack(spacing: 5) { numbers(plan); day(plan) }
+                VStack(spacing: 0) {
+                    HStack(spacing: 5) { numbers(plan) }.fixedSize()
+                    day(plan)
+                }
+                VStack(spacing: 0) { numbers(plan); day(plan) }
             }
             .font(.face(.body))
         }
     }
 
-    /// "from 182 lb by June 30, 2027"
-    @ViewBuilder private func facts(_ plan: Plan) -> some View {
+    /// "from 182 lb to 173 lb"
+    @ViewBuilder private func numbers(_ plan: Plan) -> some View {
         // Counting from nothing goes without saying.
         if let number = plan.number, number.start != 0 || !plan.legs.contains(where: { $0.adds > 0 }) {
             fact("from", number.text(number.start, unit: number.start != 0), hint: "Changes where it starts") {
                 withMotion(Motion.quick) { draft.askStart() }
             }
         }
+        // Said in the title, or worked out.
+        if let number = plan.number, !plan.title.contains(where: \.isNumber) {
+            fact("to", number.text(number.target), hint: "Changes the number to reach") { withMotion(Motion.quick) { draft.askTarget() } }
+        }
+    }
+
+    /// "by June 30, 2027"
+    private func day(_ plan: Plan) -> some View {
         fact("by", plan.summitOn.formatted(.dateTime.month(.wide).day().year()), hint: "Changes the day") { pickingDay = true }
     }
 
@@ -98,7 +110,7 @@ struct GoalPlan: View {
         let first = Season.nextFirst(after: .now)
         return VStack(spacing: 2) {
             Button("Start today") { start(.now) }
-                .buttonStyle(.flag)
+                .buttonStyle(.solid)
             if first < plan.summitOn {
                 Button("Start \(first.formatted(.dateTime.month(.wide).day()))") { start(first) }
                     .buttonStyle(.words)

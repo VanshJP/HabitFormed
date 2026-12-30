@@ -17,7 +17,7 @@ struct SaySheet: View {
                 .focused($isTyping)
                 .onChange(of: text) { if text.contains("\n") { finish() } }
             Button("Log it", action: finish)
-                .buttonStyle(.flag)
+                .buttonStyle(.solid)
                 .disabled(text.trimmed.isEmpty)
             if isRefused {
                 Button("Turn on the microphone") { URL(string: UIApplication.openSettingsURLString).map { openURL($0) } }

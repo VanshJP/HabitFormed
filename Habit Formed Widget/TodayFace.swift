@@ -12,47 +12,87 @@ struct TodayFace: View {
         switch family {
         case .accessoryInline: LockLine(entry: entry)
         case .accessoryRectangular: LockBlock(entry: entry)
+        case .systemLarge: Whole(entry: entry)
         case .systemMedium: panel(2)
         default: panel(1)
         }
     }
 
-    /// The next step on its instrument, or the next two.
+    /// The next step on its key, or the next two.
     @ViewBuilder private func panel(_ count: Int) -> some View {
         if let word = entry.word {
             Rest(word: word, entry: entry, isWide: count > 1).transition(.identity)
         } else {
             let asks = Array(entry.next.prefix(count))
-            HStack(spacing: 0) {
-                ForEach(asks) { ask in
-                    StepPanel(ask: ask, pressed: entry.pressed[ask.id]).frame(maxWidth: .infinity).transition(.identity)
-                }
-            }
-            // Swapped at once, whole. The system would fade one picture into
-            // the next and stretch it on the way, and a key is up or down.
-            .id(asks.map(\.id))
-            .transition(.identity)
-            .animation(nil, value: asks.map(\.id))
+            Keys(asks: asks)
+                .padding(11)
+                // Swapped at once, whole. The system would fade one picture into
+                // the next and stretch it on the way, and a key is up or down.
+                .id(asks.map(\.id))
+                .transition(.identity)
+                .animation(nil, value: asks.map(\.id))
         }
     }
 }
 
-/// One step and its instrument, all of it to press.
-private struct StepPanel: View {
-    var ask: Ask
-    var pressed: Dial?
+/// All of the day, as it is at Home: a key stays where it is once it is down.
+private struct Whole: View {
+    var entry: TodayEntry
 
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if case .step(let leg) = ask.kind {
-            // A toggle, not a button: it turns under the finger, before the
-            // app has been woken to write it down.
-            Toggle(isOn: ask.isDone, intent: CheckStepIntent(goal: ask.goalID, leg: leg.id, done: !ask.isDone)) { Text(ask.title) }
-                .toggleStyle(PanelStyle(ask: ask, pressed: pressed))
+        if entry.asks.isEmpty {
+            Rest(word: entry.word ?? "", entry: entry, isWide: false)
         } else {
-            // A number is set in the app.
-            StepFace(title: ask.title, dial: ask.dial)
+            let keys = entry.keys, isShort = keys.count < 4
+            VStack(spacing: 6) {
+                if isShort {
+                    let drums = Drums(Double(entry.year.total)).since(Drums(Double(entry.year.total - entry.year.added)))
+                    WidgetPicture(name: "\(entry.year.total)|\(entry.year.added)") { space in WheelFace(drums: drums, unit: min(space.height / 1.6, space.width / 4)) }
+                        .id(entry.year.total).transition(.identity)
+                    Text(entry.year.words).font(.faceFixed(13, .medium)).foregroundStyle(palette.quiet).padding(.bottom, 6)
+                }
+                Keys(asks: keys).frame(height: isShort ? CGFloat(keys.count) * 78 - 6 : nil)
+            }
+            .padding(12)
+        }
+    }
+}
+
+private struct Keys: View {
+    var asks: [Ask]
+
+    var body: some View {
+        VStack(spacing: 6) { ForEach(asks) { WidgetKey(ask: $0) } }
+    }
+}
+
+/// A toggle, not a button: it turns under the finger, before the app has been
+/// woken to write it down.
+private struct StepToggle: View {
+    var ask: Ask
+    var leg: UUID
+
+    var body: some View {
+        if #available(iOS 27, *) {
+            Toggle(isOn: ask.isDone, intent: PressStepIntent(goal: ask.goalID, leg: leg, done: !ask.isDone)) { Text(ask.title) }
+        } else {
+            Toggle(isOn: ask.isDone, intent: CheckStepIntent(goal: ask.goalID, leg: leg, done: !ask.isDone)) { Text(ask.title) }
+        }
+    }
+}
+
+/// One step, all of it to press.
+private struct WidgetKey: View {
+    var ask: Ask
+
+    var body: some View {
+        if case .step(let leg) = ask.kind {
+            StepToggle(ask: ask, leg: leg.id).toggleStyle(KeyStyle(ask: ask))
+        } else {
+            // A number is given in the app.
+            KeyPicture(ask: ask, isDown: ask.isDone).accessibilityElement().accessibilityLabel(ask.prompt)
         }
     }
 }
@@ -62,14 +102,12 @@ private struct Steady: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
-private struct PanelStyle: ToggleStyle {
+private struct KeyStyle: ToggleStyle {
     var ask: Ask
-    var pressed: Dial?
 
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
-            StepFace(title: ask.title, dial: configuration.isOn == ask.isDone ? ask.dial : pressed ?? ask.dial)
-                // Down, orange and counted in the same moment.
+            KeyPicture(ask: ask, isDown: configuration.isOn)
                 .id(configuration.isOn)
                 .transition(.identity)
                 .animation(nil, value: configuration.isOn)
@@ -77,34 +115,6 @@ private struct PanelStyle: ToggleStyle {
         }
         .buttonStyle(Steady())
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
-    }
-}
-
-private struct StepFace: View {
-    var title: String
-    var dial: Dial
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text(title)
-                .font(.faceFixed(15))
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .multilineTextAlignment(.center)
-                .frame(height: 38, alignment: .center)
-                .padding(.horizontal, 12)
-            FacePicture(instrument: dial.instrument).zIndex(-1)
-            Text(dial.caption.isEmpty ? " " : dial.caption)
-                .font(.faceFixed(12, .medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .foregroundStyle(palette.quiet)
-                .padding(.horizontal, 12)
-        }
-        .padding(.top, 10)
-        .padding(.bottom, 12)
     }
 }
 
@@ -147,8 +157,7 @@ private struct LockBlock: View {
 
     @ViewBuilder private func mark(_ ask: Ask) -> some View {
         if case .step(let leg) = ask.kind {
-            Toggle(isOn: ask.isDone, intent: CheckStepIntent(goal: ask.goalID, leg: leg.id, done: !ask.isDone)) { Text(ask.title) }
-                .toggleStyle(CircleStyle())
+            StepToggle(ask: ask, leg: leg.id).toggleStyle(CircleStyle())
         }
     }
 }

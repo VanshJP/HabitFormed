@@ -3,6 +3,8 @@ import SwiftUI
 nonisolated enum Metrics {
     /// From the edge of the screen to words.
     static let margin: CGFloat = 28
+    /// The same at Home, where a row holds words and an instrument.
+    static let edge: CGFloat = 20
     /// The least a finger is asked to hit.
     static let touch: CGFloat = 44
     /// As wide as words run on an iPad.
@@ -18,8 +20,8 @@ nonisolated enum Motion {
     static let press = Animation.spring(duration: 0.12, bounce: 0)
     /// The same key let up by its spring.
     static let lift = Animation.spring(duration: 0.26, bounce: 0.2)
-    /// The orange of a finished day.
-    static let flood = Animation.timingCurve(0.5, 0, 0.2, 1, duration: 0.85)
+    /// A goal reached, coming over the page.
+    static let finish = Animation.timingCurve(0.5, 0, 0.2, 1, duration: 0.85)
     /// Everything else.
     static let quick = Animation.snappy(duration: 0.28)
 }

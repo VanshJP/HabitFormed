@@ -40,6 +40,25 @@ import Testing
         #expect(draft.plan?.legs.compactMap(\.gate).first == 176)
     }
 
+    /// "Lose weight" says no number, so one is offered. The steps on the way
+    /// spread out again when it is changed, and keep it whatever else is.
+    @Test func anotherTargetMovesEveryCamp() throws {
+        let draft = draft("lose weight")
+        draft.begin(at: 190)
+        #expect(draft.plan?.number?.target == 181)
+        draft.aim(at: 170)
+        #expect(draft.plan?.number?.target == 170)
+        #expect(draft.plan?.legs.compactMap(\.gate) == [186, 181, 174, 170])
+        draft.move(to: later.addingTimeInterval(200 * 86_400))
+        draft.askStart()
+        draft.begin(at: 186)
+        #expect(draft.plan?.number == .init(unit: "lb", start: 186, target: 170))
+        #expect(draft.plan?.legs.last?.gate == 170)
+        draft.aim(at: 184)
+        let near = draft.plan?.legs.compactMap(\.gate) ?? []
+        #expect(near.last == 184 && near.allSatisfy { $0 < 186 } && Set(near).count == near.count)
+    }
+
     @Test func takingOffTheLastCampKeepsTheGoal() throws {
         let draft = draft("get to 170 lb")
         draft.begin(at: 182)

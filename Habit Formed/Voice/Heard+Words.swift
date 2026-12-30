@@ -14,13 +14,38 @@ extension Heard.Entry {
 
     /// " for yesterday". Today goes without saying, unless the day was not
     /// understood and today is only a guess.
-    var forDay: String {
-        let ago = Calendar.current.dateComponents([.day], from: day, to: Calendar.current.startOfDay(for: .now)).day ?? 0
+    var forDay: String { day.pastName.map { " for \($0)" } ?? (HeardDay.isUnsure(Clause(words).whole) ? " for today" : "") }
+}
+
+extension Date {
+    /// "yesterday", "Sunday", "May 3". Nothing for today.
+    var pastName: String? {
+        let ago = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: self), to: Calendar.current.startOfDay(for: .now)).day ?? 0
         return switch ago {
-        case ...0: HeardDay.isUnsure(Clause(words).whole) ? " for today" : ""
-        case 1: " for yesterday"
-        case ..<7: " for \(day.formatted(.dateTime.weekday(.wide)))"
-        default: " for \(day.dayName)"
+        case ...0: nil
+        case 1: "yesterday"
+        case ..<7: formatted(.dateTime.weekday(.wide))
+        default: dayName
         }
+    }
+}
+
+extension Receipt {
+    /// "Run 4 miles", "Weight 182.4 to 181.6", "Run 4 miles, Weight",
+    /// "Yesterday: Run 4 miles".
+    var words: String {
+        let isOne = changes.count == 1
+        var days: [String] = []
+        var said: [String: [String]] = [:]
+        for change in changes {
+            let day = change.day?.pastName ?? ""
+            if said[day] == nil { days.append(day) }
+            said[day, default: []].append(isOne && change.written != nil ? change.line : change.label.trimmingCharacters(in: .punctuationCharacters))
+        }
+        return days.sorted { $0.isEmpty && !$1.isEmpty }.map { day in
+            let list = said[day, default: []].joined(separator: ", ")
+            return day.isEmpty ? list : "\(day.prefix(1).uppercased())\(day.dropFirst()): \(list)"
+        }
+        .joined(separator: ". ")
     }
 }

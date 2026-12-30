@@ -4,8 +4,8 @@ import SwiftData
 /// Sample years for looking at the app, kept in memory so the real store is
 /// never touched. Launch with `-demo year`, `new` (one goal, day one), `many`
 /// (fourteen), `crowd` (twice that), a number for that many, `done` (today's
-/// steps taken) or `empty`. Add `-open new`, `share`, `goal`, `number`,
-/// `focus` or `reached` to start on that screen, with `-goal 2` for the third. Debug
+/// steps taken) or `empty`. Add `-open new`, `share`, `goal`, `number`
+/// or `reached` to start on that screen, with `-goal 2` for the third. Debug
 /// builds only.
 enum Demo {
     static var opens: String? { isOn ? UserDefaults.standard.string(forKey: "open") : nil }

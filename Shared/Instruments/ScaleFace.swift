@@ -4,7 +4,7 @@ import SwiftUI
 struct ScaleFace: View, Animatable {
     var value: Double
     var unit: CGFloat
-    /// Where it stood this morning. From there to the needle is yours.
+    /// Where it stood this morning. Once it is moved the needle is yours.
     var morning: Double?
 
     @Environment(\.colorScheme) private var scheme
@@ -25,24 +25,15 @@ struct ScaleFace: View, Animatable {
             bench.part("scale", in: context) { roller in
                 roller.fill(Path(bench.frame()), with: .color(plain.body))
                 let isYours = morning.map { abs($0 - value) > 0.001 } ?? false
-                if isYours, let morning { roller.fill(trail(from: morning, on: bench), with: .color(Enamel.yours.body)) }
                 roller.fill(lines(on: bench), with: .color(plain.ink))
                 roller.fill(numbers(on: bench), with: .color(plain.ink))
                 // Baked standing off the tape, down to just above the numbers.
                 roller.fill(Path(roundedRect: bench.rect(0, 0.346, 0.038, 0.7), cornerRadius: 0.014 * unit),
-                            with: .color(isYours ? Enamel.yours.body : plain.ink))
+                            with: .color(isYours ? Enamel.yours : plain.ink))
             }
         }
         .benched(unit, height: 1.6)
         .accessibilityHidden(true)
-    }
-
-    /// From where it stood, along the lines, to the needle.
-    private func trail(from morning: Double, on bench: Bench) -> Path {
-        let far = min(max((morning - value) * Self.whole, -2.4), 2.4)
-        var path = Path()
-        bench.rule(on: .tape, along: far / 2, from: 0.5, long: -0.18, thick: abs(far), into: &path)
-        return path
     }
 
     private func lines(on bench: Bench) -> Path {

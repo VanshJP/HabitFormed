@@ -2,9 +2,11 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// One goal: its year in dots, and the plan with the step for now marked.
+/// One goal: what it is logged on at full size, its year in dots, and the plan with
+/// the step for now marked.
 struct GoalView: View {
     var goal: Goal
+    var home: HomeModel
 
     @State var now = Date.now
     @State var sheet: GoalSheetKind?
@@ -22,7 +24,8 @@ struct GoalView: View {
         ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    GoalHeading(climb: climb, now: now, number: { sheet = .number }, day: { sheet = .day }, fit: fit, move: move(to:))
+                    GoalHeading(climb: climb, now: now, day: { sheet = .day }, fit: fit, move: move(to:))
+                    ForEach(asks(of: climb)) { ask in GoalInstrument(ask: ask, home: home) { sheet = .number } }
                     YearDots(year: [climb].year(on: now))
                         .padding(.vertical, 22)
                         .id("year")
@@ -64,17 +67,22 @@ struct GoalView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in now = .now }
     }
 
-    private var menu: some ToolbarContent {
+    @ToolbarContentBuilder private var menu: some ToolbarContent {
         let ink = Palette.of(scheme).ink
-        return ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Share", systemImage: "square.and.arrow.up") { sheet = .share }.tint(ink)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
                 Button("Rename", systemImage: "pencil") { sheet = .rename }
-                Button("Share", systemImage: "square.and.arrow.up") { sheet = .share }
                 Button("Delete", systemImage: "trash", role: .destructive) { confirmsDelete = true }
             }
             .tint(ink)
         }
     }
+
+    /// Its number, when that is given by hand, and the step it is on.
+    func asks(of climb: Climb) -> [Ask] { [climb].board(on: now).rows.first?.asks ?? [] }
 
     private var day: Binding<Date> {
         Binding { max(goal.summitOn, now) } set: { goal.summitOn = $0 }

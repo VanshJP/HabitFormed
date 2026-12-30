@@ -5,7 +5,6 @@ import SwiftUI
 struct GoalHeading: View {
     var climb: Climb
     var now: Date
-    var number: () -> Void
     var day: () -> Void
     var fit: () -> Void
     var move: (Date) -> Void
@@ -31,21 +30,10 @@ struct GoalHeading: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private func headline(_ comma: String) -> some View {
-        if climb.needsReadings {
-            Button(action: number) {
-                Text("\(Text(climb.headline).underline(pattern: .dot))\(comma)")
-                    .modifier(Quiet())
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(climb.headline)
-            .accessibilityHint("Changes the number")
-        } else {
-            Text(climb.headline + comma)
-                .contentTransition(.numericText())
-                .modifier(Quiet())
-        }
+    private func headline(_ comma: String) -> some View {
+        Text(climb.headline + comma)
+            .contentTransition(.numericText())
+            .modifier(Quiet())
     }
 
     private var dayButton: some View {

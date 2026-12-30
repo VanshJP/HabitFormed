@@ -1,7 +1,8 @@
 import SwiftData
 import WidgetKit
 
-/// Now, and each midnight to come, all from the same goals. The system calls
+/// Now and tomorrow, from the same goals, and no further: every press draws them
+/// all again, and one that comes before they are drawn is lost. The system calls
 /// this off the main actor.
 nonisolated struct TodayProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayEntry {
@@ -15,10 +16,9 @@ nonisolated struct TodayProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<TodayEntry>) -> Void) {
         Task { @MainActor in
             let climbs = Self.climbs()
-            let calendar = Calendar.current
-            let today = calendar.startOfDay(for: .now)
-            let midnights = (1...4).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-            let entries = ([Date.now] + midnights).map { TodayEntry(date: $0, climbs: climbs) }
+            let calendar = Calendar.current, now = Date.now
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+            let entries = [now, tomorrow].compactMap(\.self).map { TodayEntry(date: $0, climbs: climbs) }
             completion(Timeline(entries: entries, policy: .atEnd))
         }
     }

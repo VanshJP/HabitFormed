@@ -7,8 +7,6 @@ nonisolated enum Setting {
     /// Minutes after midnight.
     static let reminderMinute = "reminder.minute"
     static let healthIsOn = "health.isOn"
-    /// JSON of the people a card goes to.
-    static let people = "share.people"
-    /// When a card was last sent, as seconds since 1970. 0 is never.
-    static let lastSent = "share.lastSent"
+    /// JSON of the friends a card goes to. Nil until one is added here.
+    static let chats = "share.chats"
 }

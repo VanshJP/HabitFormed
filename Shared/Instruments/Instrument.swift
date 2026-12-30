@@ -47,7 +47,16 @@ nonisolated extension Dial {
         }
     }
 
-    /// Given by hand, so it waits for Set.
+    /// The least that has to be said under a small one, beside its name.
+    var tag: String {
+        switch instrument {
+        case .wheel: way == .level ? (unit == 1_000 ? "thousand \(plain)" : plain) : caption
+        case .scale: short
+        case .key, .week: ""
+        }
+    }
+
+    /// Given by hand.
     var isMeasured: Bool { way == .level }
 
     /// The same dial a little further on, as a finger moves it.

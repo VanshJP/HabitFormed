@@ -21,7 +21,7 @@ enum Logbook {
 
     private static func write(_ entry: Heard.Entry, to goal: Goal) -> Receipt.Change? {
         let before = goal.climb
-        var change = Receipt.Change(goalID: goal.id, label: "", from: "", to: "", left: "")
+        var change = Receipt.Change(goalID: goal.id, label: "", from: "", to: "", left: "", day: entry.day)
         var legID: UUID?
         switch entry.what {
         case .step(let leg, let count, let amount):
@@ -43,6 +43,9 @@ enum Logbook {
             change.written = .init(at: at, value: value)
         }
         Wording.fill(&change, leg: legID, from: before, to: goal.climb)
+        if let written = change.written, let number = before.number, before.numberNow == goal.climb.numberNow {
+            (change.from, change.to) = ("", number.text(written.value, unit: number.isMoney))
+        }
         return change
     }
 

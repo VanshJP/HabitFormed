@@ -8,22 +8,16 @@ nonisolated struct Palette: Equatable, Sendable {
     var ink: Color
     var quiet: Color
     var hairline: Color
-    /// What you did, and the one thing to press.
+    /// What you did today. A little of it, never a field of it.
     var flag: Color
     /// Words on `flag`.
     var onFlag = Color.white
-    var isWarm = false
 
     static let day = Palette(
         panel: Color(214, 212, 208), ink: Color(23, 23, 23), quiet: Color(82, 83, 84), hairline: Color(23, 23, 23, 0.13), flag: Color(238, 101, 49)
     )
     static let night = Palette(
         panel: Color(44, 44, 45), ink: Color(237, 237, 237), quiet: Color(173, 174, 176), hairline: Color(237, 237, 237, 0.13), flag: Color(238, 101, 49)
-    )
-    /// Once the day is done, by day or by night.
-    static let warm = Palette(
-        panel: Color(230, 107, 63), ink: .white, quiet: Color(255, 255, 255, 0.86), hairline: Color(255, 255, 255, 0.26),
-        flag: .white, onFlag: Color(190, 66, 22), isWarm: true
     )
 
     static func of(_ scheme: ColorScheme) -> Palette { scheme == .dark ? night : day }
@@ -43,19 +37,18 @@ extension EnvironmentValues {
 /// Gives everything inside it its colours, following light and dark.
 private struct Panel: ViewModifier {
     @Environment(\.colorScheme) private var scheme
-    var isWarm: Bool
 
     func body(content: Content) -> some View {
-        let palette = isWarm ? .warm : Palette.of(scheme)
+        let palette = Palette.of(scheme)
         content
             .environment(\.palette, palette)
             .foregroundStyle(palette.ink)
-            .tint(palette.flag)
+            .tint(palette.ink)
     }
 }
 
 extension View {
-    func panel(warm: Bool = false) -> some View { modifier(Panel(isWarm: warm)) }
+    func panel() -> some View { modifier(Panel()) }
 }
 
 extension Palette {

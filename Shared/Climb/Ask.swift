@@ -1,6 +1,6 @@
 import Foundation
 
-/// One row of Home: a step to take, or a number to give.
+/// One thing to log: a step to take, or a number to give.
 nonisolated struct Ask: Identifiable, Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         case step(Climb.Leg)
@@ -15,8 +15,9 @@ nonisolated struct Ask: Identifiable, Equatable, Sendable {
     var isDone: Bool
     /// What its instrument shows.
     var dial: Dial
-    /// Nothing to do on it yet, or any more: it starts later, waits for its
-    /// day, or is reached.
+    /// "Weight", "Users".
+    var numberName = ""
+    /// It waits for its day, so there is nothing to press.
     var isClosed = false
 
     var id: String {
@@ -31,7 +32,16 @@ nonisolated struct Ask: Identifiable, Equatable, Sendable {
     var title: String {
         switch kind {
         case .step(let leg): leg.title
-        case .number(let number, _): dial.isWeighed && number.unit != "%" ? "Weigh in" : number.question
+        case .number: numberName
         }
+    }
+    /// What its key says: the step, or where the number stands.
+    var label: String { isNumber ? dial.short : title }
+    /// The goal it is for, under that, unless it is said already.
+    var goalLine: String? { label.localizedCaseInsensitiveContains(goalName) ? nil : goalName }
+    /// The same, as a reminder asks it.
+    var prompt: String {
+        guard case .number(let number, _) = kind else { return title }
+        return numberName == "Weight" ? "Weigh in" : number.question
     }
 }

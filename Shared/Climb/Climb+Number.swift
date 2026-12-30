@@ -22,7 +22,40 @@ nonisolated extension Climb {
         number?.goesDown == true ? numberBest <= gate : numberBest >= gate
     }
 
-    /// Whether the goal's number has to be given by hand.
+    /// Whether anyone but you can say where the number is: a weight, not a
+    /// count of books. It can be given on any day.
+    var isGivenByHand: Bool {
+        number != nil && legs.last { $0.gate != nil }.map { $0.adds == 0 } ?? false
+    }
+
+    /// "Weigh in and write it down": a step that was only ever the number, and
+    /// that was given when the goal was made. Its instrument is the scale.
+    func isOnlyTheNumber(_ leg: Leg) -> Bool {
+        guard number != nil, leg.isOnce, leg.gate == nil else { return false }
+        let title = leg.title.lowercased()
+        return ["weigh in", "weigh yourself", "weigh myself", "write down a measure"].contains { title.hasPrefix($0) }
+    }
+
+    /// A weight on a bar and not your own.
+    var isLift: Bool {
+        let lifts = ["Bench", "Squat", "Deadlift", "Press"]
+        return legs.contains { leg in leg.gate != nil && lifts.contains { leg.title.hasPrefix($0) } }
+    }
+
+    /// What the number is, in a word: "Weight", "Users", "Saved".
+    var numberName: String {
+        guard let number else { return "" }
+        if number.isMoney { return number.goesDown ? "Owed" : "Saved" }
+        if number.isTime { return "Time" }
+        switch number.unit {
+        case "lb", "kg": return isLift ? name : "Weight"
+        case "%": return title.lowercased().contains("fat") || name.lowercased().contains("fat") ? "Body fat" : name
+        case "", "bpm", "points": return name
+        default: return number.unit.firstUppercased
+        }
+    }
+
+    /// Whether the goal's number has to be given by hand now.
     var needsReadings: Bool {
         number != nil && currentLeg.map { $0.gate != nil && $0.adds == 0 } ?? false
     }

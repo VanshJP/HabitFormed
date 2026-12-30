@@ -5,18 +5,19 @@ Guidance for anyone, person or agent, working in this repo.
 ## What this is
 
 **Habit Formed** is an iOS app for the few big things you want from a year.
-A goal is a lot of small steps. The app knows the whole plan, and puts one
-step in front of you as one real-looking thing you can touch.
+A goal is a lot of small steps. The app knows the whole plan, and puts the step
+each goal is on in front of you as a real-looking thing you can touch.
 
-The best session lasts five seconds: open, press or turn it, leave. Success is
+The best session lasts five seconds: open, press what you did, leave. Success is
 time spent on the goal, not in the app.
 
 ## Principles
 
 When two ideas compete, the one higher on this list wins.
 
-1. **One thing at a time.** A screen asks one thing or says one thing. If it
-   needs a caption to explain it, redesign it.
+1. **Seen and done in the same place.** Every goal is on one page, and what was
+   done is logged where it is seen, in one touch: nothing to open, pick or
+   confirm first. If it needs a caption to explain it, redesign it.
 2. **The app does the thinking.** Never ask for what can be worked out. Every
    goal starts with a plan already written; the person only corrects it.
 3. **Reasons not to open it.** Anything that can happen in the widget, by
@@ -27,10 +28,12 @@ When two ideas compete, the one higher on this list wins.
 6. **The same with thirty goals as with three.** A day asks for a handful of
    steps, however many goals there are. What must grow grows downward.
 7. **Never write what was not meant.** What is saved changes the moment
-   someone acts, and the picture catches up. Anything unsure waits for Set.
-   Everything can be undone.
+   someone acts, and the picture catches up. Scrolling past, or a swipe back,
+   writes nothing. Anything unsure is asked about. Everything can be undone.
 8. **Add nothing without taking something out.** No settings screen, tabs,
    dashboards, badges, points, tips or onboarding.
+9. **Friends are one tap away.** Sending a card is always in reach, from Home and
+   from each goal, never only on some days or behind a menu.
 
 ## The model
 
@@ -65,7 +68,14 @@ earlier look. They never show on screen; do not add more.
   never goal by goal.
 - **The last leg**, when it is done once, is the thing itself and waits for its
   day.
-- **A number** is asked for about once a week, never more. Passing a gate puts
+- **The board** (`Board.swift`) is Home as plain values: the scales, a key for
+  each step the day asks, a key for each of the rest that can wait, and a line
+  for each goal. The keys are the ones the day began with, so nothing moves as
+  they are pressed.
+- **A number given by hand** (weight, body fat, users) is always on its goal, any
+  day. Weighing in is never a step, so it never gets a button: an old "Weigh in"
+  step counts as done (`isOnlyTheNumber`). The day asks for it about once a week,
+  never more. Passing a gate puts
   every leg before it behind you, and the last gate is always the goal's
   number. `Climb+Trail` keeps both true when a plan is edited.
 
@@ -82,41 +92,52 @@ Example plans, which every change to the model must still fit:
 | Quit sugar | A day without sugar x30 (7 a week), ... |
 | Meditate every day | Meditate for 5 minutes x30 (7 a week), 10 minutes x60, ... |
 
-## The four instruments
+## The machine
 
-The app picks one for the step in front of you (`Climb.dial`, `Dial.instrument`).
-Nobody chooses one and no word on screen names them.
+Home is one object, not a list of widgets. Three parts, and each does one thing:
 
-| Instrument | When | How it works |
-|---|---|---|
-| **Wheel** | Counting down, and numbers with no better thing | Number drums. Pull or tap to count one. A number you give is turned digit by digit, or tapped and typed, then Set |
-| **Key** | Something done once | Press, and it stays down |
-| **Week** | Every day | Seven keys, Monday to Sunday or as the calendar has it. Today's stands up to be pressed; a blank one from this week still can be |
-| **Scale** | Weight and body fat | A tape behind a window, and a needle. Drag it, then Set |
+- **The counter shows.** Every step so far, all goals together. It is never
+  touched. Under it the year is a band of dots, where there is room.
+- **The key logs.** One wide key to a step, with the step's name on it and a
+  lamp. Press anywhere on it: it goes down, stays down, and its lamp lights.
+  Press it again and it is taken back.
+- **The scale weighs.** Weight and body fat, always. A tape behind a window, and
+  a needle. Slide it and let go, or tap it and type. Saved at once.
 
-- One instrument on a screen, and it never leaves: it rolls or changes to the next.
-- **A tap checks off, a second tap takes it back.** A pull down always counts
-  one more, a pull up takes one back. A step of once a day refuses a second.
-- **They are real things, sticking out of the screen.** What is pressed or
-  pulled stands out of a dark well, with sides, rounded edges and a shadow,
-  seen from a little below as a phone is held. Only the scale, which is read,
-  turns behind its window. Do not flatten them.
-- **They are one family.** One material, one light from above, one viewpoint.
-  Two sizes of opening, one widest width, one gap, and whatever stands out
-  stands out by the same amount. A new part takes its sizes from `Bench` and
-  `Barrel`, never its own.
-- **The shape says what to do.** A dish is pressed. Fine ridges are turned, and
-  are only there where a thumb can turn something. What is up can be pressed;
-  what is down has been. In a week today's key stands highest, a done one is
-  down, and the rest are in between.
+So what stands up is what is left to do, and a day done is a row of small
+lights. A number that is only typed (users, a time) has a key as well: it asks
+for the number, then lights. What can wait stands lower, below the day's own.
+
+A goal's page has two more, for what a key at Home does not say. `Climb.dial` and
+`Dial.instrument` pick them; nobody chooses one, and no word on screen names it.
+
+- **The week**: seven small keys, Monday to Sunday or as the calendar has it, for a
+  step of every day. Any day of the week so far can be pressed.
+- **The wheel**: number drums that count what is left. A pull down counts one
+  more, however many times, and a pull up takes one back.
+
+What holds for all of them:
+
+- **On Home only a tap logs, and only the scale slides**, sideways, so a thumb can
+  scroll from anywhere. A slide that starts by the edge of the screen is a swipe
+  back.
+- **They are real things, sticking out of the screen.** They stand out of a dark
+  well, with sides, rounded edges and a shadow, seen from a little below as a
+  phone is held. Do not flatten them.
+- **They are one family.** One material, one light from above, one viewpoint, one
+  gap. A new part takes its sizes from `Bench` and `Barrel`, never its own.
+- **The shape says what to do.** What is up can be pressed; what is down has
+  been. Fine ridges are turned, and are only there where a thumb can turn
+  something.
 - **Nothing is there that says nothing.** No tray around a part, no noughts
   before a number. On a drum one digit is read, and the faint edge of the next
   on either side is what says that it turns.
-- `Shared/Instruments` draws all four from plain values. `Tools/Art` traces each
-  once for day and once for night, in layers: the well and its shadow, where the
-  part is, the light on it, the shine. Colour, digits and marks are drawn live
-  between them, so the art suits any panel. The app, widget and card use the
-  same views. A shadow may fall past an instrument's own box: never clip it.
+- `Shared/Instruments` draws them from plain values. `Tools/Art` traces each once
+  for day and once for night, in layers: the well and its shadow, where the part
+  is, the light on it, the shine. Colour, digits, words and lamps are drawn live
+  between them. `StepKey` is the only one that is stretched: its corners and lamp
+  stay as they are while it grows with its words. A shadow may fall past an
+  instrument's own box: never clip it.
 - In the widget a picture is swapped, never faded or stretched into the next.
 
 ## The guide
@@ -142,8 +163,9 @@ control.
 
 - The on-device model and the rules (`HeardParser`) both read the sentence.
   What they agree on is written. Anything else, and any number or day that was
-  said and not understood, waits on its instrument for one tap. The button says
-  what it will write ("Log it for yesterday").
+  said and not understood, is asked about at the foot of Home, one at a time. The
+  button says what it will write ("Log it for yesterday").
+- The note after says the day when it was not today ("Yesterday: Run 4 miles").
 - A number is never the model's: it must be in what was said.
 - `Logbook` writes every step and number, by touch or by voice, and each act
   leaves one `Receipt` that Undo takes back whole. A second tap takes back that
@@ -153,31 +175,40 @@ control.
 
 ## Screens
 
-- **Home** (`Home/`): what you want, today's step, its instrument, then the other
-  steps of today as rows, then every other goal. Tap a row and the instrument
-  becomes its. When a step is done it goes to the next by itself; when all are,
-  orange fills the screen with the year so far, a dot for each day. At the foot:
-  Undo, say it, new goal.
-- **New goal** (`NewGoal/`): one question, typed or said. Then the plan: how
-  many steps it is on the wheel, each of them under it, Start.
-- **Goal** (`GoalPage/`): its year in dots, the plan with the current step
-  marked. The number, the day and every step are changed by tapping them.
-- **Share** (`Share/`): a card of the year or one goal, texted to your people.
+- **Home** (`Home/`): the counter, the scale, the day's keys (a handful at most),
+  the keys that can wait, then a line for each goal with how far it has come.
+  Tap a goal for its page. At the foot, always: Share, say it, new goal, and over
+  them one line for what was just written, with Undo. Nothing moves as things are
+  done. `Room` fits the counter to the phone, so the keys come up to the thumb.
+  When a goal is reached the page is its own: every step it took, lit.
+- **New goal** (`NewGoal/`): one question, typed or said, and under it a blank key.
+  As soon as the words are understood the key comes up with the first step on it.
+  Then the plan, and Start.
+- **Goal** (`GoalPage/`): its instrument, large, its year in dots, the plan with
+  the current step marked. The day and every step are changed by tapping them.
+  Share is in the bar.
+- **Share** (`Share/`): a card of the year and one of each goal to swipe between,
+  and your friends under it as circles. One tap on a circle and the card is in
+  Messages, addressed. People picked together are texted together (`Chat`), and
+  are kept on the device. Share sends it any other way.
 
-The widget (`Habit Formed Widget/`) is the instrument of the next step, pressed in
-place.
+The widget (`Habit Formed Widget/`) is the same keys, pressed in place: the next
+one filling the small size, the next two, or the whole day in the large one,
+where a key stays where it is once it is down.
 
 ## Look
 
-One quiet object, lit well, on a plain panel.
+Quiet objects, lit well, on a plain panel.
 
 - **The panel** is one flat colour, light by day and dark at night. Words sit
   straight on it. No cards, plates, borders or shadows drawn in code: depth
   belongs to the instruments. A hairline may part two rows. System sheets, menus
   and the keyboard keep their system look.
-- **Orange is you**: what you did, and the one button that keeps it. Never
-  anything else, so an instrument has none until it is touched. A wheel turns
-  orange only on the digits today changed, a scale only along what it moved.
+- **Orange is today, and it is small**: the lamp of what you did, the digits it
+  changed, today's dot, the needle once you moved it. It is never a field, a bar
+  or a button. With nothing done yet there is none on Home. Only a goal
+  reached has more: a dot for every step it took.
+- **The one button on a sheet** is ink, and there are never two.
 - **Type** is the system font through `Font.face(_:)`, which scales with
   Dynamic Type.
 - **Motion** has weight. Drums roll and land, and rest in each digit. A key goes
@@ -198,9 +229,9 @@ no "we miss you", nothing about falling behind.
 
 ```
 Shared/                 app and widget: Model, Climb, Instruments, Look, Intents
-Habit Formed/           the app: App, Home, NewGoal, GoalPage, Share, Guide, Voice, Services
+Habit Formed/           the app: App, Home, Touch, NewGoal, GoalPage, Share, Guide, Voice, Services
 Habit Formed Widget/    the widget extension
-Tests/                  Swift Testing: Climb, Guide, Heard, drafts, cards, reminders, Health
+Tests/                  Swift Testing: Climb, Board, Guide, Heard, drafts, cards, reminders, Health
 Tools/                  what bakes the art and the sounds; not part of any target
 ```
 
@@ -219,8 +250,14 @@ Tools/                  what bakes the art and the sounds; not part of any targe
   someone travels. Never store a midnight.
 - One main type per file, views under about 150 lines, comments only for what
   the code cannot say.
-- The widget's button is a `LiveActivityIntent` so it runs in the app's
-  process and there is one writer.
+- The widget's key is an intent that runs in the app's process, so there is one
+  writer. From iOS 27 it is `PressStepIntent`, which says so by
+  `allowedExecutionTargets`. Before that only a `LiveActivityIntent` does, after
+  which the simulator took no other key for three seconds.
+- A press has the system draw the widget again, and the next press is lost if it is
+  still down when that lands. Keep it quick: today and tomorrow only, and nothing
+  drawn twice (`WidgetPicture`). It took about 0.2 s in
+  the simulator; at 0.4 s, quick presses were lost.
 
 ```sh
 xcodebuild -project "Habit Formed.xcodeproj" -scheme "Habit Formed" \
@@ -229,7 +266,8 @@ xcodebuild -project "Habit Formed.xcodeproj" -scheme "Habit Formed" \
 
 Debug builds take `-demo year` (five goals), `many` (fourteen), `crowd` (twice
 that), a number for that many, `new`, `done` or `empty`, and `-open` with a
-screen; see `Demo`. Demo data is in memory and never touches the store.
+screen; see `Demo`. Demo data is in memory and never touches the store. The app
+makes no sound in a simulator unless launched with `-sound 1`.
 
 Run the tests after touching `Climb`, `Guide` or `Voice`. Look at every visual
 change in the simulator, in day and night, before calling it done.

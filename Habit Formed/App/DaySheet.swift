@@ -13,7 +13,7 @@ struct DaySheet: View {
             DatePicker("Day", selection: $day, in: from..., displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
-            Button("Done") { dismiss() }.buttonStyle(.flag)
+            Button("Done") { dismiss() }.buttonStyle(.solid)
         }
         .padding(Metrics.margin)
         .frame(maxWidth: Metrics.column)

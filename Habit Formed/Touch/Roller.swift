@@ -7,6 +7,8 @@ import UIKit
 @Observable
 final class Roller {
     private(set) var drums: Drums
+    /// Not until it has been told a number.
+    @ObservationIgnored private(set) var isSet = false
 
     @ObservationIgnored private var aim: Drums
     /// What it is once there, with no blank drum before it.
@@ -21,8 +23,6 @@ final class Roller {
         speeds = Array(repeating: 0, count: drums.count)
     }
 
-    var isRolling: Bool { link != nil }
-
     /// Under a finger.
     func hold(_ next: Drums) {
         stop()
@@ -35,13 +35,11 @@ final class Roller {
     /// first time.
     func set(_ next: Drums) {
         stop()
+        isSet = true
         (drums, aim) = (next, next)
     }
 
-    /// To another goal's number.
-    func go(to next: Drums) { next.count == drums.count ? roll(to: next, isQuiet: true) : set(next) }
-
-    func roll(to next: Drums, isQuiet: Bool = false) {
+    func roll(to next: Drums) {
         let count = max(next.count, drums.count), wide = next.padded(to: count), now = drums.padded(to: count)
         guard wide.isLike(now), !UIAccessibility.isReduceMotionEnabled else { return set(next) }
         aim = wide.nearest(to: now)
@@ -51,7 +49,7 @@ final class Roller {
         drums = now
         for i in aim.drums.indices { drums.drums[i].plain = aim.drums[i].plain }
         // A long way round ticks only as it lands.
-        ticks = !isQuiet && zip(aim.turns, drums.turns).allSatisfy { abs($0 - $1) < 2.5 }
+        ticks = zip(aim.turns, drums.turns).allSatisfy { abs($0 - $1) < 2.5 }
         if speeds.count != drums.count { speeds = Array(repeating: 0, count: drums.count) }
         guard link == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(step))

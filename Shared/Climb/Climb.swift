@@ -77,7 +77,7 @@ nonisolated extension Climb {
     func isDone(_ leg: Leg) -> Bool {
         if summitedAt != nil { return true }
         if let gate = leg.gate { return isPast(gate) }
-        return done(leg) >= leg.times || isPassed(leg)
+        return done(leg) >= leg.times || isPassed(leg) || isOnlyTheNumber(leg)
     }
 
     /// The number is through a camp further on, so all before it is behind you.
@@ -123,7 +123,8 @@ nonisolated extension Climb {
     var stepsPlanned: Int { legs.reduce(0) { $0 + $1.times } }
 
     /// Where it stands in a few words: what is done, and near the top what is
-    /// left. `short` leaves out a unit that its name already says.
+    /// left. `short` leaves out what stands beside its name and goes without
+    /// saying.
     func standing(short: Bool = false) -> String {
         if let summitedAt { return "Done \(summitedAt.formatted(.dateTime.month(short ? .abbreviated : .wide).day()))" }
         let nearTop = altitude >= 0.75
@@ -133,8 +134,8 @@ nonisolated extension Climb {
             return "\(number.text(numberNow, unit: number.isMoney)) of \(number.text(number.target, unit: !short || number.isMoney))"
         }
         let left = stepsPlanned - stepsTaken
-        if nearTop { return left == 1 ? "1 step to go" : "\(left) steps to go" }
-        return "\(stepsTaken) of \(stepsPlanned) steps"
+        if nearTop { return short ? "\(left) to go" : left == 1 ? "1 step to go" : "\(left) steps to go" }
+        return "\(stepsTaken) of \(stepsPlanned)\(short ? "" : " steps")"
     }
 
     var headline: String { standing() }

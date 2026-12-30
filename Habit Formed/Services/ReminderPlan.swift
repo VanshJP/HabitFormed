@@ -38,8 +38,8 @@ nonisolated struct ReminderPlan: Equatable, Sendable {
             var target: Target?
             if asks.count == 1, case .step(let leg) = first.kind { target = Target(goalID: first.goalID, legID: leg.id) }
             var plan = ReminderPlan(
-                id: id(of: day, calendar: calendar), fireDate: fire, title: first.title,
-                body: asks.dropFirst().map(\.title).joined(separator: ", "), target: target
+                id: id(of: day, calendar: calendar), fireDate: fire, title: first.prompt,
+                body: asks.dropFirst().map(\.prompt).joined(separator: ", "), target: target
             )
             if case .number = first.kind { (plan.number, plan.subtitle) = (first.goalID, first.goalName) }
             return plan

@@ -10,6 +10,8 @@ final class GoalDraft {
     /// worked out, or to correct it.
     private(set) var start: Double?
     private var asksAgain = false
+    /// The number to reach is being given instead.
+    private(set) var asksTarget = false
     /// The trail as the person last corrected it. It is never written over,
     /// and every other day is sized from it, so moving one back loses nothing.
     private var corrected: [Climb.Leg]?
@@ -20,7 +22,7 @@ final class GoalDraft {
     private var thinking: Task<Void, Never>?
 
     var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var needsStart: Bool { plan?.asksStart == true && start == nil || asksAgain }
+    var needsStart: Bool { plan?.asksStart == true && start == nil || asksAgain || asksTarget }
 
     /// Reads the words as they are typed.
     func look() {
@@ -52,7 +54,7 @@ final class GoalDraft {
         isThinking = false
         plan = nil
         start = nil
-        asksAgain = false
+        (asksAgain, asksTarget) = (false, false)
         corrected = nil
     }
 
@@ -69,6 +71,16 @@ final class GoalDraft {
     }
 
     func askStart() { asksAgain = true }
+    func askTarget() { asksTarget = true }
+
+    /// The last camp is the number itself, and the others make room for it.
+    func aim(at value: Double) {
+        asksTarget = false
+        guard var plan, let number = plan.number, value != number.start, value != number.target else { return }
+        plan.aim(at: value)
+        self.plan = plan
+        corrected = plan.legs
+    }
 
     /// The trail depends on where it starts, so it is planned again from
     /// there. One that was corrected keeps its legs.

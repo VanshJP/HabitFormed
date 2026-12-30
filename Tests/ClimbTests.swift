@@ -222,7 +222,6 @@ extension Climb {
         let goals = year(Array(repeating: 3, count: 30))
         #expect(goals.asks(on: on(0), calendar: calendar).count == 5)
         #expect(goals.waiting(on: on(0), calendar: calendar).count == 25)
-        #expect(goals.rows(on: on(0), calendar: calendar).count == 30)
     }
 
     @Test func aFewGoalsAreAllShown() {

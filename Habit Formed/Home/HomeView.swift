@@ -2,8 +2,7 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// Today's step on its instrument, the rest as rows, and orange when there is
-/// nothing more to do.
+/// The day on one page, pressed where it is seen.
 struct HomeView: View {
     var goals: [Goal]
 
@@ -15,55 +14,40 @@ struct HomeView: View {
     /// A goal asked for through Siri.
     @AppStorage(TellIntent.wishKey) private var wish = ""
     @Environment(\.scenePhase) private var phase
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let climbs = goals.map(\.climb)
-        let asks = climbs.asks(on: now)
-        let rows = climbs.rows(on: now, giving: home.giving)
-        let ask = rows.first { $0.id == home.focus } ?? asks.first { !$0.isDone } ?? rows.first
 
         NavigationStack(path: $path) {
             GeometryReader { proxy in
-                let unit = min(proxy.size.width, Metrics.bench) / 4.02
                 ZStack {
-                    if let ask { page(ask, rows: rows, today: asks.count, unit: unit) }
-                    finish(climbs, unit: unit, proxy: proxy)
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    HomeFoot(home: home, listen: { home.listen(on: ask) }, add: { sheet = .new("") })
-                        .panel(warm: isOrange)
+                    page(climbs, screen: proxy.size)
+                    finish(climbs, proxy: proxy)
                 }
                 .background { Palette.Ground() }
             }
+            // Typing in a sheet over it moves nothing under it.
+            .ignoresSafeArea(.keyboard)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
-                if let goal = goals.first(where: { $0.id == id }) { GoalView(goal: goal) }
+                if let goal = goals.first(where: { $0.id == id }) { GoalView(goal: goal, home: home) }
             }
         }
         .panel()
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .new(let words): NewGoalView(words: words)
-            case .number(let goal, let ask): NumberSheet(goal: goal) { value in
-                guard let ask else { return }
-                home.turn(ask, to: value)
-                home.set(ask)
-            }
-            case .share: ShareView()
+            case .number(let goal, let ask): NumberSheet(goal: goal) { home.give(ask, $0) }
+            case .share(let goal): ShareView(goalID: goal)
             }
         }
         .sheet(isPresented: $home.isTyping) {
-            SaySheet(isRefused: home.ear.state == .denied) { home.read($0, on: ask) }
+            SaySheet(isRefused: home.ear.state == .denied) { home.read($0) }
         }
-        .onAppear {
-            home.arrive(asks)
-            openDemo()
-        }
+        .onAppear(perform: openDemo)
         .onChange(of: goals.map(\.id)) { old, new in
-            if let id = new.last(where: { !old.contains($0) }) { home.welcome(id) }
+            if let id = new.last(where: { !old.contains($0) }) { home.show(id) }
         }
-        .onChange(of: path) { home.leave(); home.look() }
         .onChange(of: home.wish) { _, wish in
             guard let wish else { return }
             sheet = .new(wish)
@@ -74,40 +58,47 @@ struct HomeView: View {
         .onChange(of: phase) {
             guard phase == .active else { return }
             now = .now
-            home.look()
             listenIfAsked()
             askIfWished()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-            now = .now
-            home.isFinished = false
-        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in now = .now }
     }
 
-    private var isOrange: Bool { home.isFinished || home.reached != nil }
+    // MARK: - The page
 
-    // MARK: - The panel
-
-    @ViewBuilder private func page(_ ask: Ask, rows: [Ask], today: Int, unit: CGFloat) -> some View {
-        let panel = HomePanel(ask: ask, home: home, unit: unit, open: { path = [ask.goalID] }, type: { type(ask) })
-        let list = HomeRows(rows: rows, today: today, current: ask.id, now: now, visit: home.visit, share: { sheet = .share })
-        Group {
-            if typeSize.isAccessibilitySize {
-                // The instrument scrolls with the rows here, so a row brings it back.
-                ScrollViewReader { reader in
-                    ScrollView { VStack(spacing: 24) { panel.id("panel"); list } }
-                        .onChange(of: ask.id) { withMotion(Motion.roll) { reader.scrollTo("panel", anchor: .top) } }
-                }
-            } else {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0).frame(maxHeight: 0.75 * unit)
-                    panel
-                    Spacer(minLength: 8).frame(maxHeight: 0.5 * unit)
-                    HomeScroller { list }
+    private func page(_ climbs: [Climb], screen: CGSize) -> some View {
+        let board = climbs.board(on: now), room = CGSize(width: screen.width, height: screen.height - HomeFoot.height)
+        return ScrollViewReader { reader in
+            ScrollView {
+                BoardList(board: board, year: climbs.year(on: now), home: home, screen: room, open: { path = [$0] }, type: type).padding(.bottom, 10)
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: home.spot) { _, spot in
+                // A goal just made is not on the page yet.
+                Task {
+                    let waiting = goals.map(\.climb).board(on: now).waiting.first { $0.goalID == spot }
+                    withMotion(Motion.roll) { reader.scrollTo(waiting?.id ?? BoardList.top, anchor: waiting == nil ? .top : .center) }
                 }
             }
         }
-        .accessibilityHidden(isOrange)
+        .safeAreaInset(edge: .top, spacing: 0) { TopFade() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HomeFoot(home: home, share: { sheet = .share(nil) }, add: { sheet = .new("") })
+        }
+        .accessibilityHidden(home.reached != nil)
+    }
+
+    /// The clock stays readable as the goals go by under it.
+    private struct TopFade: View {
+        @Environment(\.palette) private var palette
+        var body: some View {
+            Color.clear.frame(height: 8)
+                .background {
+                    LinearGradient(stops: [.init(color: palette.panel, location: 0.8), .init(color: palette.panel.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea()
+                }
+                .allowsHitTesting(false)
+        }
     }
 
     private func type(_ ask: Ask) {
@@ -115,27 +106,18 @@ struct HomeView: View {
         sheet = .number(goal, ask)
     }
 
-    // MARK: - The orange
+    // MARK: - A goal reached
 
-    @ViewBuilder private func finish(_ climbs: [Climb], unit: CGFloat, proxy: GeometryProxy) -> some View {
-        let reached = climbs.first { $0.id == home.reached }
-        let middle = CGPoint(x: proxy.size.width / 2, y: proxy.safeAreaInsets.top + 74 + 1.9 * unit)
+    @ViewBuilder private func finish(_ climbs: [Climb], proxy: GeometryProxy) -> some View {
+        let goal = climbs.first { $0.id == home.reached }
         FinishView(
-            title: reached == nil ? "Done for today" : "Done", wish: reached?.title,
-            year: (reached.map { [$0] } ?? climbs).year(on: now), unit: unit,
-            leave: "Your goals", isShown: isOrange, tap: leave
+            wish: goal?.title ?? "", year: (goal.map { [$0] } ?? climbs).year(on: now), unit: min(proxy.size.width, Metrics.bench) / 4.02,
+            isShown: goal != nil, share: { sheet = .share(goal?.id) }, leave: { withMotion(Motion.finish) { home.reached = nil } }
         )
-        .background { Palette.warm.panel.ignoresSafeArea() }
-        .panel(warm: true)
-        .clipShape(Flood(share: isOrange ? 1.1 : 0, middle: middle).offset(y: -proxy.safeAreaInsets.top), style: .init())
-        .ignoresSafeArea(edges: [])
-        .allowsHitTesting(isOrange)
-        .accessibilityHidden(!isOrange)
-    }
-
-    private func leave() {
-        withMotion(Motion.flood) { home.reached = nil }
-        home.leaveFinish()
+        .background { Palette.Ground() }
+        .opacity(goal == nil ? 0 : 1)
+        .allowsHitTesting(goal != nil)
+        .accessibilityHidden(goal == nil)
     }
 
     // MARK: - From outside
@@ -143,7 +125,7 @@ struct HomeView: View {
     private func listenIfAsked() {
         guard isAskedToListen, phase == .active else { return }
         isAskedToListen = false
-        home.listen(on: nil)
+        home.listen()
     }
 
     private func askIfWished() {
@@ -153,13 +135,13 @@ struct HomeView: View {
     }
 
     private func openDemo() {
-        guard let screen = Demo.opens, let goal = goals[safe: Demo.goalIndex] else { return }
+        guard let screen = Demo.opens else { return }
+        if screen == "new" { return sheet = .new(Demo.words ?? "") }
+        guard let goal = goals[safe: Demo.goalIndex] else { return }
         switch screen {
-        case "new": sheet = .new(Demo.words ?? "")
-        case "share": sheet = .share
+        case "share": sheet = .share(nil)
         case "goal": path = [goal.id]
-        case "number": sheet = .number(goal, nil)
-        case "focus": home.focus = goals.map(\.climb).rows(on: now).first { $0.goalID == goal.id }?.id
+        case "number": sheet = [goal.climb].board(on: now).rows.first?.asks.first(where: \.isNumber).map { .number(goal, $0) }
         case "reached": home.reached = goal.id
         default: break
         }
@@ -167,7 +149,7 @@ struct HomeView: View {
 }
 
 private enum HomeSheet: Identifiable {
-    case new(String), number(Goal, Ask?), share
+    case new(String), number(Goal, Ask), share(UUID?)
 
     var id: String {
         switch self {

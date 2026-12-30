@@ -6,10 +6,15 @@ nonisolated struct Year: Equatable, Sendable {
     var days: [Int]
     /// The place of today among them.
     var today: Int
+    /// How many goals they were for.
+    var goals = 1
 
     var total: Int { days.reduce(0, +) }
     /// What today added.
     var added: Int { days[safe: today] ?? 0 }
+
+    /// Beside a run and a scale, "steps" alone would be the ones a watch counts.
+    var words: String { "\(total == 1 ? "step" : "steps") toward your \(goals == 1 ? "goal" : "goals")" }
 
     static let length = 365
 }
@@ -28,6 +33,6 @@ nonisolated extension [Climb] {
             let day = calendar.days(from: start, to: step)
             if days.indices.contains(day) { days[day] += 1 }
         }
-        return Year(days: days, today: calendar.days(from: start, to: today))
+        return Year(days: days, today: calendar.days(from: start, to: today), goals: count)
     }
 }

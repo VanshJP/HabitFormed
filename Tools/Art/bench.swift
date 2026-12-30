@@ -1,4 +1,4 @@
-// Bakes one instrument: bench <wheel1...wheel6 | key-up | key-rest | key-down | week-up | week-rest | week-down | scale> <day|night> <passes> <folder>
+// Bakes one instrument: bench <wheel1...wheel6 | key-up | key-rest | key-down | week-up | week-rest | week-down | scale | bar-up | bar-rest | bar-down> <day|night> <passes> <folder>
 import AppKit
 import Metal
 
@@ -9,12 +9,13 @@ u.look = ["day": 0, "night": 1][look]!
 if name.hasPrefix("wheel") {
     u.count = UInt32(name.suffix(1))!
 } else {
-    u.scene = name.hasPrefix("key") ? 1 : name.hasPrefix("week") ? 2 : 3
+    u.scene = name.hasPrefix("key") ? 1 : name.hasPrefix("week") ? 2 : name.hasPrefix("bar") ? 4 : 3
     // How far a key stands out of the panel: to be pressed today, resting, or
     // done and a little into it. In a week only the middle one is ever today's.
     let heights: [Substring: Float] = ["up": 0.26, "rest": 0.10, "down": -0.05]
     let state = name.split(separator: "-").last!
     u.lift = heights[state] ?? 0
+    if u.scene == 4, state == "up" { u.lift = 0.24 }
     u.rest = state == "down" ? u.lift : heights["rest"]!
 }
 let device = MTLCreateSystemDefaultDevice()!, queue = device.makeCommandQueue()!

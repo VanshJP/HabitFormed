@@ -16,7 +16,7 @@ struct CardPager: View {
             let width = size.width * scale
             ScrollViewReader { reader in
                 ScrollView(.horizontal) {
-                    HStack(spacing: gap) {
+                    LazyHStack(spacing: gap) {
                         ForEach(cards) { card in
                             CardView(card: card, scheme: scheme)
                                 .scaleEffect(scale)

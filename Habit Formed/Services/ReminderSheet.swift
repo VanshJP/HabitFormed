@@ -22,7 +22,7 @@ struct ReminderSheet: View {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
-                .buttonStyle(.flag)
+                .buttonStyle(.solid)
             } else {
                 DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel)
@@ -34,7 +34,7 @@ struct ReminderSheet: View {
                         .contentTransition(.numericText(value: Double(minute)))
                         .motion(Motion.quick, value: minute)
                 }
-                .buttonStyle(.flag)
+                .buttonStyle(.solid)
             }
             if isOn {
                 Button("Turn off") {

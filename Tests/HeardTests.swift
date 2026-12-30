@@ -113,6 +113,17 @@ struct HeardTests {
         #expect(HeardFixtures.read("finished a book", [goal]) == "books+1")
     }
 
+    /// A step said back is that step, though it has a number and "users" in it.
+    @Test func aStepWithANumberInIt() {
+        let goal = HeardFixtures.goal("Get my app to 10,000 users", "10,000 users", 0, unit: "users", target: 10_000, now: 340, [
+            HeardFixtures.leg("Ship one thing users asked for", 30, 2, gate: 1_000), HeardFixtures.leg("Ask users to invite one", 30, 2, gate: 10_000),
+        ])
+        #expect(HeardFixtures.read("shipped one thing users asked for", [goal]) == "users")
+        #expect(HeardFixtures.read("ran 4 miles and shipped one thing users asked for", [HeardFixtures.half, goal]) == "half users")
+        #expect(HeardFixtures.read("got one new user", [goal]) == "users=341")
+        #expect(HeardFixtures.read("we have 512 users", [goal]) == "users=512")
+    }
+
     /// "Log this goal": asked how many now, the answer is the total.
     @Test func theLogRule() {
         let words = HeardFixtures.many.first { $0.name == "Novel" }!

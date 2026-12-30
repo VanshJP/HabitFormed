@@ -17,10 +17,23 @@ nonisolated extension Plan {
     /// Starts the number somewhere else, its camps keeping their share of the
     /// way.
     mutating func start(from value: Double) {
-        guard let number, number.target != number.start, value != number.target else { return }
-        let stretch = (number.target - value) / (number.target - number.start)
-        func moved(_ gate: Double) -> Double { gate == number.target ? gate : (value + (gate - number.start) * stretch).rounded() }
-        self.number?.start = value
+        guard let number else { return }
+        run(from: value, to: number.target)
+    }
+
+    /// Ends it somewhere else, the same way.
+    mutating func aim(at value: Double) {
+        guard let number else { return }
+        run(from: number.start, to: value)
+    }
+
+    private mutating func run(from start: Double, to target: Double) {
+        guard let number, number.target != number.start, start != target else { return }
+        let stretch = (target - start) / (number.target - number.start)
+        // Close together, whole numbers would put a camp where it starts.
+        let round = abs(target - start) < 8 && ["lb", "kg", "%"].contains(number.unit) ? 0.1 : 1
+        func moved(_ gate: Double) -> Double { gate == number.target ? target : ((start + (gate - number.start) * stretch) / round).rounded() * round }
+        self.number = .init(unit: number.unit, start: start, target: target)
         for i in legs.indices {
             legs[i].gate = legs[i].gate.map(moved)
             guard legs[i].adds != 0 else { continue }
@@ -32,7 +45,7 @@ nonisolated extension Plan {
             legs[i].times = times
         }
         guard var outline else { return }
-        outline.number?.start = value
+        outline.number = self.number
         for i in outline.legs.indices { outline.legs[i].gate = outline.legs[i].gate.map(moved) }
         self.outline = outline
     }

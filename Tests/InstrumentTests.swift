@@ -194,24 +194,4 @@ private func read(_ drums: Drums) -> String {
         let year = [run].year(on: next, calendar: calendar)
         #expect(year.today == 1 && year.total == 0)
     }
-
-    /// However few a day asks for, every goal has a row.
-    @Test func everyGoalHasARow() {
-        let goals = (0..<12).map { i in
-            var climb = goal([.init(title: "Step \(i)", times: 30, perWeek: 5)])
-            climb.place = i
-            return climb
-        }
-        let rows = goals.rows(on: january(5), calendar: calendar)
-        #expect(Set(rows.map(\.goalID)).count == 12)
-        #expect(goals.asks(on: january(5), calendar: calendar).count == 5)
-        #expect(goals.others(on: january(5), calendar: calendar).count == 7)
-    }
-
-    /// A number can be given on a day that does not ask for it.
-    @Test func aNumberOnRequest() {
-        let users = goal([.init(title: "Ask", times: 10, perWeek: 5, gate: 100)], number: .init(unit: "users", start: 0, target: 100), now: 40, from: 4)
-        #expect([users].rows(on: january(5), calendar: calendar).filter(\.isNumber).isEmpty)
-        #expect([users].rows(on: january(5), giving: users.id, calendar: calendar).filter(\.isNumber).count == 1)
-    }
 }

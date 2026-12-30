@@ -18,7 +18,8 @@ nonisolated extension Climb.Number {
     /// "340", "10,000 users", "$5,000", "170 lb", "31:20".
     func text(_ value: Double, unit showsUnit: Bool = true) -> String {
         if isTime { return Self.clock(value) }
-        let digits = value.formatted(.number.precision(.fractionLength(0...(abs(value) < 100 ? 1 : 0))))
+        let isFine = abs(value) < 100 || ["lb", "kg"].contains(unit)
+        let digits = value.formatted(.number.precision(.fractionLength(0...(isFine ? 1 : 0))))
         guard showsUnit, !unit.isEmpty else { return digits }
         if isMoney { return unit + digits }
         return unit == "%" ? digits + "%" : "\(digits) \(unit)"

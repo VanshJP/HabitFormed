@@ -10,3 +10,11 @@ nonisolated extension Calendar {
 nonisolated extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
+
+nonisolated extension Date {
+    /// "May 31", with the year once it is far enough to be in doubt.
+    var dayName: String {
+        let isFar = abs(timeIntervalSinceNow) > 300 * 86_400
+        return formatted(isFar ? .dateTime.month(.wide).day().year() : .dateTime.month(.wide).day())
+    }
+}

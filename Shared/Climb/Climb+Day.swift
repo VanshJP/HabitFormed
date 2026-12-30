@@ -24,7 +24,7 @@ nonisolated extension Climb {
         // A one-off ticked ahead of its turn does not use up the day.
         let reached = legs.prefix((currentLeg.flatMap { now in legs.firstIndex { $0.id == now.id } } ?? legs.count) + 1)
         if let taken = steps.last(where: { step in
-            step.day == today && reached.contains { $0.id == step.legID }
+            step.day == today && reached.contains { $0.id == step.legID && !isOnlyTheNumber($0) }
         }), let leg = reached.first(where: { $0.id == taken.legID }) { return .done(leg) }
         guard let leg = currentLeg else { return .summited }
         guard hasStarted(on: today, calendar: calendar) else { return .asleep(until: startsOn) }

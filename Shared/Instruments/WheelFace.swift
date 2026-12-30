@@ -6,8 +6,6 @@ struct WheelFace: View, Animatable {
     var unit: CGFloat
     /// Which drums a thumb can turn. Those are ridged, and no others.
     var grip = Grip.none
-    /// On the orange of a finished day.
-    var isWarm = false
 
     @Environment(\.colorScheme) private var scheme
 
@@ -26,14 +24,13 @@ struct WheelFace: View, Animatable {
     var body: some View {
         Canvas { context, size in
             let bench = Bench(unit: unit, middle: CGPoint(x: size.width / 2, y: size.height / 2))
-            let plain = Enamel.plain(isWarm ? .light : scheme), name = "wheel\(drums.count)"
+            let plain = Enamel.plain(scheme), name = "wheel\(drums.count)"
             bench.well(name, in: context)
             bench.part(name, in: context) { layer in
                 for i in drums.drums.indices { draw(i, plain, on: bench, in: layer) }
             }
         }
         .benched(unit, height: 2.2)
-        .environment(\.colorScheme, isWarm ? .light : scheme)
         .accessibilityHidden(true)
     }
 
@@ -42,32 +39,6 @@ struct WheelFace: View, Animatable {
         context.fill(Path(whole), with: .color(plain.body))
         print(i, plain.ink, on: bench, in: context)
         if isRidged(i) { context.fill(ridges(i, on: bench), with: .color(.black.opacity(0.3))) }
-        drawYours(i, whole, on: bench, in: context)
-    }
-
-    /// What is turned to today is a stretch of the same drum, so it rolls in
-    /// under the finger.
-    private func drawYours(_ i: Int, _ whole: CGRect, on bench: Bench, in context: GraphicsContext) {
-        let drum = drums.drums[i]
-        guard let plain = drum.plain else { return }
-        // Not until it is turned: at rest the edge of the next digit is as
-        // plain as this one, and the colour comes with the first of a pull.
-        let deep = min(drum.turn - plain.lowerBound, plain.upperBound - drum.turn), share = min(max((0.5 - deep) / 0.2, 0), 1)
-        guard share > 0 else { return }
-        func edge(_ turn: Double) -> CGFloat {
-            bench(Barrel.drum.place(along: min(max((drum.turn - turn) * Self.face, -1.5), 1.5), across: 0)).y
-        }
-        let (top, bottom) = (edge(plain.lowerBound), edge(plain.upperBound))
-        var yours = Path(CGRect(x: whole.minX, y: whole.minY, width: whole.width, height: max(top - whole.minY, 0)))
-        yours.addRect(CGRect(x: whole.minX, y: bottom, width: whole.width, height: max(whole.maxY - bottom, 0)))
-        var mine = context
-        mine.clip(to: yours)
-        mine.opacity = share
-        mine.drawLayer { mine in
-            mine.fill(Path(whole), with: .color(Enamel.yours.body))
-            print(i, Enamel.yours.ink, on: bench, in: mine)
-            if isRidged(i) { mine.fill(ridges(i, on: bench), with: .color(.black.opacity(0.3))) }
-        }
     }
 
     private func isRidged(_ i: Int) -> Bool { grip == .each || grip == .one && i == drums.accent }
@@ -84,7 +55,8 @@ struct WheelFace: View, Animatable {
     }
 
     /// What is printed on one drum, where it can be seen. A digit fades as it
-    /// turns away, so the one in front is the one that is read.
+    /// turns away, so the one in front is the one that is read, and one turned
+    /// to today is in your colour as it comes to the front.
     private func print(_ i: Int, _ ink: Color, on bench: Bench, in context: GraphicsContext) {
         let drum = drums.drums[i]
         let em = drums.pitch * (drums.count > 3 ? 0.98 : 0.96)
@@ -99,7 +71,8 @@ struct WheelFace: View, Animatable {
             if !drum.mark.isEmpty, i > 0, !drums.isBlank(Int(drums.drums[i - 1].turn.rounded()), on: i - 1) {
                 bench.print(.of(drum.mark), em: em, on: .drum, along: along, across: drums.centre(i) - drums.pitch / 2 + 0.085 * em, into: &path)
             }
-            context.fill(path, with: .color(ink.opacity(1 - 0.5 * min(max((abs(along) - 0.3) / 0.6, 0), 1))))
+            let isYours = drum.plain.map { !$0.contains(Double(k)) } ?? false, share = isYours ? min(max((0.7 - abs(along)) / 0.4, 0), 1) : 0
+            context.fill(path, with: .color(ink.mix(with: Enamel.yours, by: share).opacity(1 - 0.5 * min(max((abs(along) - 0.3) / 0.6, 0), 1))))
         }
     }
 }

@@ -36,7 +36,7 @@ struct PlanRow<Trailing: View>: View {
         Group {
             switch mark {
             case .behind: Image(systemName: "checkmark").foregroundStyle(palette.quiet)
-            case .here: Image(systemName: "circle.fill").foregroundStyle(palette.flag)
+            case .here: Image(systemName: "circle.fill")
             case .ahead: Image(systemName: "circle").foregroundStyle(palette.quiet)
             case .new: Image(systemName: "plus").foregroundStyle(palette.quiet)
             }

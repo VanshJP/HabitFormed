@@ -1,8 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// The card, and the people it goes to. Opens on all of it, or on one
-/// goal.
+/// The card, and your friends under it. Opens on all of it, or on one goal.
 struct ShareView: View {
     var goalID: UUID?
 
@@ -26,8 +25,7 @@ private struct SharePage: View {
     @State private var now = Date.now
     @State private var page: UUID?
     @State private var pictures = PictureShelf()
-    @AppStorage(Setting.people) private var peopleJSON = ""
-    @AppStorage(Setting.lastSent) private var lastSent = 0.0
+    @AppStorage(Setting.chats) private var saved: String?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.palette) private var palette
 
@@ -36,27 +34,22 @@ private struct SharePage: View {
         _page = State(initialValue: goalID ?? Card.everyID)
     }
 
-    private var cards: [Card] { Card.pages(of: goals.map(\.climb), opened: goalID, on: now) }
+    private var cards: [Card] { Card.pages(of: goals.map(\.climb), on: now) }
 
     private var shown: Card? { cards.first { $0.id == page } ?? cards.first }
 
     var body: some View {
-        let people = Person.decode(peopleJSON)
         VStack(spacing: 0) {
             CardPager(cards: cards, scheme: scheme, page: $page)
                 .padding(.top, 34)
+                .padding(.bottom, 14)
+            ChatRow(chats: chats, send: text, add: add, remove: { gone in save(chats.filter { $0.id != gone.id }) })
+            Button("Share", action: more)
+                .buttonStyle(.solid)
+                .padding(.horizontal, Metrics.margin)
+                .frame(maxWidth: 420)
+                .padding(.top, 14)
                 .padding(.bottom, 12)
-            VStack(spacing: 4) {
-                Button(people.isEmpty ? "Choose friends" : people.names, action: choose)
-                    .buttonStyle(.words)
-                    .lineLimit(1)
-                    .accessibilityHint(people.isEmpty ? "" : "Changes who it goes to")
-                Button("Send") { send(to: people) }.buttonStyle(.flag)
-                Button("More", action: more).buttonStyle(.words)
-            }
-            .padding(.horizontal, Metrics.margin)
-            .frame(maxWidth: 420)
-            .padding(.bottom, 6)
         }
         .frame(maxWidth: .infinity)
         // A shade off the panel, so the card stands apart as what is sent.
@@ -74,23 +67,24 @@ private struct SharePage: View {
         #endif
     }
 
-    private func choose() {
+    private var chats: [Chat] { saved.map(Chat.decode) ?? Chat.kept() }
+
+    private func save(_ chats: [Chat]) { withMotion(Motion.quick) { saved = Chat.encode(chats) } }
+
+    /// Those picked together are texted together.
+    private func add() {
         Haptics.tick()
-        Outbox.shared.pickPeople { peopleJSON = Person.encode($0) }
+        Outbox.shared.pickPeople { save(chats + [Chat(people: $0)]) }
     }
 
-    private func send(to people: [Person]) {
+    private func text(_ chat: Chat) {
         guard let card = shown, let picture = pictures.picture(of: card, scheme: scheme) else { return }
-        Outbox.shared.text(picture, to: people.map(\.number), sent: didSend)
+        Haptics.tick()
+        Outbox.shared.text(picture, to: chat.numbers) { Haptics.arrive() }
     }
 
     private func more() {
         guard let card = shown, let picture = pictures.picture(of: card, scheme: scheme) else { return }
-        Outbox.shared.share(picture, sent: didSend)
-    }
-
-    private func didSend() {
-        lastSent = Date.now.timeIntervalSince1970
-        Haptics.arrive()
+        Outbox.shared.share(picture) { Haptics.arrive() }
     }
 }

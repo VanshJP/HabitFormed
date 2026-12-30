@@ -10,7 +10,7 @@ struct CardView: View {
     static let margin: CGFloat = 26
 
     var body: some View {
-        let palette = card.isWarm ? .warm : Palette.of(scheme)
+        let palette = Palette.of(scheme)
         ZStack {
             palette.panel
             if card.goal == nil { YearCard(card: card) } else { GoalCard(card: card) }
@@ -34,7 +34,7 @@ private struct YearCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(card.title).font(.faceFixed(27, .semibold)).monospacedDigit()
+            Text(card.title).font(.faceFixed(25, .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             YearDots(year: card.year).padding(.horizontal, -3).padding(.top, 14)
             Spacer(minLength: 12)
             if !card.week.isEmpty {
@@ -78,7 +78,7 @@ private struct GoalCard: View {
                 Text(dial.caption).font(.faceFixed(15, .medium)).foregroundStyle(palette.quiet)
             }
             Spacer(minLength: 14)
-            YearDots(year: card.year, columns: card.dial == nil ? 25 : 37)
+            YearDots(year: card.year, columns: card.dial == nil ? 25 : 37, isLit: card.isReached)
             Spacer(minLength: 12)
             if let standing = card.standing {
                 Text(standing).font(.faceFixed(15, .medium)).lineLimit(1).minimumScaleFactor(0.7)

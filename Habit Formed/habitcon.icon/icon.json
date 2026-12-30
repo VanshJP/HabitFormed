@@ -18,14 +18,14 @@
         {
           "image-name-specializations": [
             {
-              "value": "WheelDay.png"
+              "value": "KeyDay.png"
             },
             {
               "appearance": "dark",
-              "value": "WheelNight.png"
+              "value": "KeyNight.png"
             }
           ],
-          "name": "Wheel",
+          "name": "Key",
           "glass": false
         }
       ],

@@ -21,7 +21,8 @@ extension GoalView {
     }
 
     func record(_ value: Double) {
-        withMotion(Motion.roll) { log(.reading(value)) }
+        guard let ask = asks(of: goal.climb).first(where: \.isNumber) else { return }
+        withMotion(Motion.roll) { home.give(ask, value) }
         Haptics.land()
     }
 

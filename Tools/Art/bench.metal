@@ -1,6 +1,6 @@
 #include <metal_stdlib>
 using namespace metal;
-// The four instruments in one panel under one light: 0 wheel, 1 key, 2 week, 3 scale. Every one is cut from
+// The four instruments in one panel under one light: 0 wheel, 1 key, 2 week, 3 scale, 4 bar. Every one is cut from
 // the same half-unit square. What light falls on a part (lit) and what it mirrors (shine) are kept apart from
 // the panel round it (base), so the app can colour it and print on it live in between.
 struct U { uint w, h, frame, scene, count, look; float ppu, lift, rest; };
@@ -13,6 +13,8 @@ constant float OUT = .26, DRUM = 1.05;
 constant float TAPE = 2.3, SUNK = .05, NEEDLE = .036;
 // Seen from a little below, as a phone is held, so what stands out shows its side.
 constant float EYE = -4;
+// A wide key with a step's name on it: how tall it is, and the lamp near its end.
+constant float BAR = .72, LAMP = .062;
 
 static uint pcg(thread uint &s) { s = s * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28) + 4)) ^ s) * 277803737u; return (w >> 22) ^ w; }
 static float rnd(thread uint &s) { return float(pcg(s)) * 2.3283064365386963e-10; }
@@ -20,7 +22,7 @@ static float rr2(float2 p, float2 b, float r) { float2 q = abs(p) - b + r; retur
 static float edge2(float2 q, float e) { q += e; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - e; }
 
 static float span(constant U &u) { return u.scene == 0 ? min(1.2 * float(u.count), 3.5) : u.scene == 1 ? 1.5 : 3.5; }
-static float rise(constant U &u) { return u.scene < 2 ? 1.5 : 1.0; }
+static float rise(constant U &u) { return u.scene == 4 ? BAR : u.scene < 2 ? 1.5 : 1.0; }
 static float slot(float2 p, constant U &u) {
   if (u.scene == 1) return length(p) - .75;
   return rr2(p, float2(span(u), rise(u)) / 2, CORNER);
@@ -43,6 +45,16 @@ static float object(float3 p, constant U &u) {
   if (u.scene == 2) {
     float k = clamp(round(p.x / .5), -3.0, 3.0); p.x -= k * .5;
     return cap(p, rr2(p.xy, float2(.25 - GAP / 2, .5 - GAP), .075), k == 0 ? u.lift : u.rest, 1.5, k == 0 && u.lift > .2 ? .06 : .04);
+  }
+  if (u.scene == 4) {
+    // Hollowed along its length, so it can be made longer or taller.
+    float top = u.lift, R = 2.6, dish = .03, m = .02;
+    float body = edge2(float2(rr2(p.xy, float2(span(u) / 2 - GAP, BAR / 2 - GAP), .105), abs(p.z - (top - 1.0)) - 1.0), EDGE);
+    float s = length(float2(p.y, p.z - top - R + dish)) - R, h = clamp(.5 - .5 * (s + body) / m, 0.0, 1.0);
+    body = mix(body, -s, h) + m * h * (1 - h);
+    // The lamp's glass stands just proud of a small round hole.
+    float2 q = p.xy - float2(span(u) / 2 - .34, 0); float r = length(q), z = top - dish;
+    return min(max(body, -max(r - LAMP - .014, z - .07 - p.z)), max(length(float3(q, p.z - z + .055)) - .087, r - LAMP));
   }
   float tape = max(length(float2(p.x, p.z + SUNK + TAPE)) - TAPE, abs(p.y) - .8);
   // It hangs from the top and stops short of the numbers.

@@ -5,8 +5,6 @@ nonisolated struct TodayEntry: TimelineEntry, Sendable {
     let date: Date
     /// The day's handful, worked out once.
     let asks: [Ask]
-    /// What each step's instrument shows once it is pressed.
-    let pressed: [Ask.ID: Dial]
     let year: Year
     let isEmpty: Bool
 
@@ -15,19 +13,17 @@ nonisolated struct TodayEntry: TimelineEntry, Sendable {
         asks = climbs.asks(on: date)
         year = climbs.year(on: date)
         isEmpty = climbs.isEmpty
-        let today = Calendar.current.startOfDay(for: date)
-        pressed = asks.reduce(into: [:]) { found, ask in
-            guard case .step(let leg) = ask.kind, var climb = climbs.first(where: { $0.id == ask.goalID }) else { return }
-            if ask.isDone {
-                climb.steps.removeAll { $0.legID == leg.id && $0.day == today }
-            } else {
-                climb.steps.append(.init(legID: leg.id, day: today, at: date))
-            }
-            found[ask.id] = climb.dial(for: ask.kind, on: date)
-        }
     }
 
     var isDone: Bool { !asks.isEmpty && asks.allSatisfy(\.isDone) }
+
+    /// No more keys than there is room for. Past a handful, the extra ones are
+    /// done.
+    var keys: [Ask] {
+        var keys = asks
+        while keys.count > [Climb].handful, let extra = keys.lastIndex(where: \.isDone) { keys.remove(at: extra) }
+        return keys
+    }
 
     /// What to do next: steps before numbers.
     var next: [Ask] {

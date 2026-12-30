@@ -76,10 +76,11 @@ struct Enamel: Equatable {
     var body: Color
     var ink: Color
 
-    static let yours = Enamel(body: Color(.sRGB, red: 1, green: 113 / 255, blue: 55 / 255), ink: .white)
+    /// Yours: what today changed, and a lamp that is lit.
+    static let yours = Color(.sRGB, red: 1, green: 113 / 255, blue: 55 / 255)
     /// A key on its way: the colour comes as it lands, not as it leaves.
     static func pressed(_ press: Double, _ scheme: ColorScheme) -> Color {
-        plain(scheme).body.mix(with: yours.body, by: min(max((press - 0.75) / 0.25, 0), 1))
+        plain(scheme).body.mix(with: yours, by: min(max((press - 0.75) / 0.25, 0), 1))
     }
 
     /// A little paler than the panel, so a part is not taken for it. `PALE` in

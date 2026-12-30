@@ -23,6 +23,8 @@ nonisolated struct Dial: Equatable, Sendable {
     var text: String
     /// For a plain list row: "14 left", "182.0 lb", "12 days".
     var short: String
+    /// The unit by itself, for a number given by hand: "users".
+    var plain = ""
     /// How much of the whole goal is behind you, 0 to 1.
     var progress = 0.0
     /// Held in seconds and read as a clock.

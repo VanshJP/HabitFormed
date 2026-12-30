@@ -59,7 +59,7 @@ struct PlanList: View {
                 Button { check(leg, isDone) } label: {
                     Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 26, weight: .regular))
-                        .foregroundStyle(isDone ? palette.flag : palette.quiet)
+                        .foregroundStyle(palette.quiet)
                         .frame(width: Metrics.touch, height: 48)
                         .contentShape(.rect)
                 }

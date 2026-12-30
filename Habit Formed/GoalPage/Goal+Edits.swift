@@ -38,11 +38,3 @@ extension Goal {
         setTrail(values)
     }
 }
-
-extension Date {
-    /// "May 31", with the year once it is far enough to be in doubt.
-    var dayName: String {
-        let isFar = abs(timeIntervalSinceNow) > 300 * 86_400
-        return formatted(isFar ? .dateTime.month(.wide).day().year() : .dateTime.month(.wide).day())
-    }
-}

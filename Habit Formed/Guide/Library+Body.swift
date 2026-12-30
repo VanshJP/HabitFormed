@@ -9,7 +9,7 @@ nonisolated extension Guide {
             }
             let start = o.startingAt.flatMap { $0 >= target + 1 && $0 < 75 ? $0 : nil } ?? target + 7
             return weighed(o, unit: "%", start: start, target: target, name: "\(Int(target))% body fat",
-                           first: .once("Write down a measure", "Same method, same time of day"), legs: bodyLegs(o, first: nil))
+                           legs: bodyLegs(o, first: nil))
         },
         Trail("gain", #"\b(gain|bulk|put on|add)\b.{0,16}\b(weight|muscle|mass|pounds|lbs?|kg|size)\b|\b(bulk up|build muscle|put on size|bulking)\b"#) { o in
             let unit = o.unit == "kg" ? "kg" : "lb"
@@ -21,13 +21,16 @@ nonisolated extension Guide {
             let start = o.startingAt.flatMap { isBody($0, unit) && (isDelta || $0 <= amount - 1) ? $0 : nil } ?? (isDelta ? (unit == "kg" ? 65 : 150) : amount - (unit == "kg" ? 6 : 15))
             let target = isDelta ? start + amount : amount
             return weighed(o, unit: unit, start: start, target: target, name: isDelta ? "Gain \(Int(amount)) \(unit)" : "\(Int(amount)) \(unit)",
-                           first: .once("Weigh in and write it down"), legs: legs)
+                           legs: legs)
         },
-        Trail("weight", #"\b(lose|drop|shed|cut)\b.{0,16}\b(weight|fat|pounds|lbs?|kg|kilos)\b|\b(lose|drop|shed) \d+\b|\b(weigh|get (down )?to|down to|cut to|back to)\b.{0,6}\b\d{2,3}( ?(lb|lbs|pounds|kg|kilos))?$|\b\d{2,3} ?(lb|lbs|pounds|kg|kilos)\b|\b(weight loss|lose it|slim down|drop a size)\b"#,
+        Trail("weight", #"\b(lose|drop|shed|cut)\b.{0,16}\b(weight|fat|pounds|lbs?|kg|kilos)\b|\b(lose|drop|shed) \d+\b|\b(weigh|get (down )?to|down to|cut to|back to)\b.{0,6}\b\d{2,3}( ?(lb|lbs|pounds|kg|kilos))?$|\b\d{2,3} ?(lb|lbs|pounds|kg|kilos)\b|\b(weight loss|lose it|slim down|drop a size)\b|\b(track|log|record|check|watch|know|manage)(ing)? (my )?(body ?)?weight\b|\bweigh (myself|in)\b"#,
               veto: #"\b(pack|save|users?|followers?|miles|dumbbells?|kettlebell|curl|press|carry|sleep|lose my)\b"#) { o in
             let unit = o.unit == "kg" || o.says("\\bkgs?\\b|kilo") ? "kg" : "lb"
             guard let amount = o.amount, amount >= 2, amount < 700 else {
-                return Outline(name: "Lose weight", style: .fills, legs: bodyLegs(o, first: .once("Walk for 10 minutes", health: .walk)))
+                // No number said: a twentieth off is a start, and is easily changed.
+                let start = o.startingAt.flatMap { isBody($0, unit) ? $0 : nil } ?? (unit == "kg" ? 85 : 190)
+                return weighed(o, unit: unit, start: start, target: (start * 0.95).rounded(), name: o.says("lose|loss|slim|drop") ? "Lose weight" : "Weight",
+                               legs: bodyLegs(o, first: nil))
             }
             // "Lose 20" is how much, "get to 170" is where.
             let isDelta = !o.says("\\b(weigh|to|at|be)\\b") && (amount < 80 || o.says("\\b(lose|drop|shed)\\b"))
@@ -37,10 +40,10 @@ nonisolated extension Guide {
             let target = isDelta ? start - amount : amount
             if target > start {
                 return weighed(o, unit: unit, start: start, target: target, name: "\(Int(amount)) \(unit)",
-                               first: .once("Weigh in and write it down"), legs: gainLegs(o))
+                               legs: gainLegs(o))
             }
             return weighed(o, unit: unit, start: start, target: target, name: isDelta ? "Lose \(Int(amount)) \(unit)" : "\(Int(amount)) \(unit)",
-                           first: .once("Weigh in and write it down", "First thing in the morning is steadiest"), legs: bodyLegs(o, first: nil))
+                           legs: bodyLegs(o, first: nil))
         },
         Trail("sleep", #"\b(sleep(ing)?|bed ?time|go(ing)? to bed|in bed by|wake up (early|earlier|at)|get up (early|earlier|at)|early riser|insomnia)\b"#,
               veto: #"\b(train(ing)? (my|the) (dog|baby|puppy)|sleeping bag)\b"#) { o in
@@ -93,14 +96,15 @@ nonisolated extension Guide {
         ]
     }
 
-    /// Camps a quarter of the way apart on a number that is weighed.
-    private static func weighed(_ o: Order, unit: String, start: Double, target: Double, name: String, first: Draft, legs: [Draft]) -> Outline {
+    /// Camps a quarter of the way apart on a number that is weighed. Weighing
+    /// in is no step of it: the scale is always there.
+    private static func weighed(_ o: Order, unit: String, start: Double, target: Double, name: String, legs: [Draft]) -> Outline {
         let gates = Camps.quarters(from: start, to: target, round: 1)
         let camps = zip(gates, legs).map { gate, leg in
             var leg = leg
             leg.gate = gate
             return leg
         }
-        return Outline(name: name, style: .ends, legs: [first] + camps, number: .init(unit: unit, start: start, target: target), asksStart: true)
+        return Outline(name: name, style: .ends, legs: camps, number: .init(unit: unit, start: start, target: target), asksStart: true)
     }
 }

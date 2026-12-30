@@ -67,7 +67,18 @@ private enum Click: String {
 
     private static var loaded: [Click: SystemSoundID] = [:]
 
+    /// A simulator would play them through the Mac, so it is silent. Launch
+    /// with `-sound 1` to hear them there.
+    private static let isSilent: Bool = {
+        #if targetEnvironment(simulator)
+        !UserDefaults.standard.bool(forKey: "sound")
+        #else
+        false
+        #endif
+    }()
+
     func play() {
+        guard !Self.isSilent else { return }
         if Self.loaded[self] == nil, let url = Bundle.main.url(forResource: rawValue, withExtension: "caf") {
             var id: SystemSoundID = 0
             AudioServicesCreateSystemSoundID(url as CFURL, &id)

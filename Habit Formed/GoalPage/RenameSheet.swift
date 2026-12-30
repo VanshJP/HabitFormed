@@ -13,7 +13,7 @@ struct RenameSheet: View {
             SheetField(label: "Goal", text: $title)
                 .focused($isFocused)
             Button("Save", action: save)
-                .buttonStyle(.flag)
+                .buttonStyle(.solid)
                 .disabled(title.trimmed.isEmpty)
         }
         .onAppear {

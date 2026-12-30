@@ -14,41 +14,7 @@ private func january(_ day: Int, hour: Int = 12) -> Date {
     calendar(firstWeekday: 1).date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour))!
 }
 
-private func state(_ now: Date, sent: Date?, firstWeekday: Int = 1) -> SendWeek {
-    SendWeek.state(on: now, lastSent: sent?.timeIntervalSince1970 ?? 0, calendar: calendar(firstWeekday: firstWeekday))
-}
-
 @Suite struct ShareTests {
-    @Test func neverSentShowsNothing() {
-        #expect(state(january(9), sent: nil) == .hidden)
-        #expect(state(january(10), sent: nil, firstWeekday: 2) == .hidden)
-    }
-
-    @Test func onlyTheLastDayOfTheWeek() {
-        let before = january(1)
-        // Sunday first: Saturday the 9th is last.
-        #expect(state(january(9), sent: before) == .due)
-        #expect(state(january(8), sent: before) == .hidden)
-        #expect(state(january(10), sent: before) == .hidden)
-        // Monday first: Sunday the 10th is last.
-        #expect(state(january(10), sent: before, firstWeekday: 2) == .due)
-        #expect(state(january(9), sent: before, firstWeekday: 2) == .hidden)
-        #expect(state(january(10, hour: 0), sent: before, firstWeekday: 2) == .due)
-        #expect(state(january(10, hour: 23), sent: before, firstWeekday: 2) == .due)
-    }
-
-    @Test func sentThisWeek() {
-        #expect(state(january(9), sent: january(3, hour: 0)) == .hidden)
-        #expect(state(january(9), sent: january(8)) == .hidden)
-        #expect(state(january(9, hour: 18), sent: january(9)) == .sent)
-        #expect(state(january(10), sent: january(4), firstWeekday: 2) == .hidden)
-    }
-
-    @Test func sentLastWeek() {
-        #expect(state(january(9), sent: january(2)) == .due)
-        #expect(state(january(10), sent: january(3), firstWeekday: 2) == .due)
-    }
-
     @Test func theWeekSaysOnlyWhatWasDone() {
         let run = Climb.Leg(title: "Run 4 miles", times: 12, perWeek: 3)
         let book = Climb.Leg(title: "Book a guide")
@@ -75,7 +41,7 @@ private func state(_ now: Date, sent: Date?, firstWeekday: Int = 1) -> SendWeek 
         let calendar = calendar(firstWeekday: 1)
         let many = Card(climbs: goals(30), now: january(5), calendar: calendar)
         #expect(many.shownWeek.count == 4 && many.moreLines == 26)
-        #expect(many.title == "30 steps so far")
+        #expect(many.title == "30 steps toward 30 goals")
         // One over would only be "and 1 more".
         let five = Card(climbs: goals(5), now: january(5), calendar: calendar)
         #expect(five.shownWeek.count == 5 && five.moreLines == 0)
@@ -89,25 +55,39 @@ private func state(_ now: Date, sent: Date?, firstWeekday: Int = 1) -> SendWeek 
         #expect(card.year.total == 1)
         #expect(card.week.map(\.title) == ["Step 1"])
         #expect(card.title == "Goal")
-        #expect(card.dial != nil && !card.isWarm)
+        #expect(card.dial != nil && !card.isReached)
         var reached = climbs
         reached[1].summitedAt = january(5)
         let done = Card(climbs: reached, goalID: climbs[1].id, now: january(5), calendar: calendar(firstWeekday: 1))
-        #expect(done.dial == nil && done.isWarm)
+        #expect(done.dial == nil && done.isReached)
     }
 
-    @Test func swipingOffersTheWeeksGoalsAndTheOpenedOne() {
+    /// Every goal has a card, a new one with no step yet as well.
+    @Test func everyGoalCanBeSent() {
         let climbs = goals(24) { $0 % 2 == 1 }
-        let pages = Card.pages(of: climbs, opened: climbs[20].id, on: january(5), calendar: calendar(firstWeekday: 1))
-        #expect(pages.map(\.goalID) == [nil] + [1, 3, 5, 7, 9, 20].map { climbs[$0].id })
-        #expect(Card.pages(of: goals(3) { _ in false }, opened: nil, on: january(5)).count == 1)
+        #expect(Card.pages(of: climbs, on: january(5)).map(\.goalID) == [nil] + climbs.map(\.id))
     }
 
-    @Test func peopleSurviveStorage() {
-        let people = [Person(name: "Sam", number: "555"), Person(name: "Alex", number: "556")]
-        #expect(Person.decode(Person.encode(people)) == people)
-        #expect(Person.decode("") == [])
-        #expect(people.names == "Sam, Alex")
-        #expect(people.sentence == "to Sam and Alex")
+    @Test func friendsSurviveStorage() {
+        let chats = [Chat(people: [Person(name: "Sam", number: "555"), Person(name: "Alex", number: "556")])]
+        #expect(Chat.decode(Chat.encode(chats)) == chats)
+        #expect(Chat.decode("") == [])
+        #expect(chats[0].name == "Sam, Alex" && chats[0].numbers == ["555", "556"])
+    }
+
+    /// Whoever was picked before is still there.
+    @Test func friendsFromBeforeAreKept() throws {
+        let defaults = try #require(UserDefaults(suiteName: "friends-from-before"))
+        defer { defaults.removePersistentDomain(forName: "friends-from-before") }
+        #expect(Chat.kept(in: defaults) == [])
+        defaults.set(#"[{"name":"Sam","number":"555"}]"#, forKey: "share.people")
+        defaults.set(#"""
+        [{"id":"00000000-0000-0000-0000-000000000001","name":"Run club","members":[
+          {"id":"00000000-0000-0000-0000-000000000002","name":"Alex","handle":"556"},
+          {"id":"00000000-0000-0000-0000-000000000003","name":"Jo","handle":""}]}]
+        """#, forKey: "accountability.groups")
+        let chats = Chat.kept(in: defaults)
+        #expect(chats.map(\.name) == ["Sam", "Run club"])
+        #expect(chats.map(\.numbers) == [["555"], ["556"]])
     }
 }

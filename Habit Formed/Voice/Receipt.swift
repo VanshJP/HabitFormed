@@ -18,13 +18,15 @@ nonisolated struct Receipt: Codable, Identifiable, Equatable, Sendable {
     struct Change: Codable, Identifiable, Equatable, Sendable {
         var id = UUID()
         var goalID: UUID
-        /// "Weigh in", "Books", or the step's own title.
+        /// "Weight", "Books", or the step's own title.
         var label: String
         var from: String
         var to: String
         /// "13 books left".
         var left: String
         var isUndone = false
+        /// The day it counts for.
+        var day: Date?
 
         var steps: [Taken] = []
         var written: Mark?
@@ -33,8 +35,9 @@ nonisolated struct Receipt: Codable, Identifiable, Equatable, Sendable {
 
         func holds(_ step: Taken) -> Bool { !isUndone && steps.contains { $0.isSame(step) } }
 
-        /// "Weigh in 182 to 190".
-        var line: String { "\(label) \(from) to \(to)" }
+        /// "Weight 182 to 190", "Weight 181" for a number said again, or for
+        /// a day gone by.
+        var line: String { from.isEmpty || from == to ? "\(label) \(to)" : "\(label) \(from) to \(to)" }
     }
 
     var id = UUID()

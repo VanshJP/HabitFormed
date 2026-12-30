@@ -69,21 +69,35 @@ import Testing
         #expect(TakenBack.all.contains(TakenBack.mark(goal.id, .now)))
     }
 
-    /// A number turned on one goal is never set on another.
-    @Test func aTurnedNumberStaysWithItsGoal() throws {
+    /// Given at Home, it is saved at once, once a day, and Undo takes it back.
+    @Test func aWeightIsSavedAsItIsGiven() throws {
         let home = HomeModel()
-        let number = Climb.Number(unit: "lb", start: 188, target: 170)
-        let mine = try goal([walk], number: number), other = try goal([walk], number: number)
-        func ask(_ goal: Goal) throws -> Ask {
-            let row = [goal.climb].rows(on: .now, giving: goal.id).first(where: \.isNumber)
-            return try #require(row)
+        let goal = try goal([walk], number: .init(unit: "lb", start: 188, target: 170))
+        func ask() throws -> Ask {
+            let asks = [goal.climb].board(on: .now).rows.first?.asks ?? []
+            return try #require(asks.first { $0.isNumber })
         }
-        home.turn(try ask(mine), to: 181)
-        #expect(home.draft(for: try ask(mine)) == 181)
-        #expect(home.draft(for: try ask(other)) == nil)
-        home.set(try ask(other))
-        #expect(other.climb.readings.isEmpty)
-        home.leave()
-        #expect(home.draft(for: try ask(mine)) == nil)
+        home.give(try ask(), 181)
+        home.give(try ask(), 181.6)
+        #expect(goal.climb.readings.map(\.value) == [181.6])
+        #expect(try ask().isDone)
+        #expect(home.undoes == "Weight 181 to 181.6")
+        home.undo()
+        #expect(goal.climb.numberNow == 181)
+        #expect(home.undoes == nil)
+    }
+
+    /// What went on another day says which, or it would look as if it had not
+    /// been written.
+    @Test func theNoteNamesAnotherDay() throws {
+        let goal = try goal([walk], number: .init(unit: "lb", start: 188, target: 170))
+        let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: today))
+        #expect(log(goal, .reading(181.8))?.words == "Weight 188 to 181.8")
+        #expect(log(goal, .reading(181.8))?.words == "Weight 181.8")
+        let step = Heard.What.step(legID: walk.id, count: 1, amount: nil)
+        func entry(_ what: Heard.What) -> Heard.Entry { .init(goalID: goal.id, what: what, words: "", day: yesterday) }
+        #expect(Logbook.apply([entry(.reading(182.4))])?.words == "Yesterday: Weight 182.4")
+        #expect(Logbook.apply([entry(step), entry(.reading(182.2))])?.words == "Yesterday: Walk for 30 minutes, Weight")
+        #expect(goal.climb.numberNow == 181.8)
     }
 }

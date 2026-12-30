@@ -12,8 +12,6 @@ nonisolated struct Card: Identifiable, Equatable, Sendable {
 
     /// The most lines of the week, before "and 3 more".
     static let lines = 4
-    /// The most single goals to swipe to.
-    static let pages = 5
 
     static let everyID = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
     var id: UUID { goalID ?? Self.everyID }
@@ -21,14 +19,9 @@ nonisolated struct Card: Identifiable, Equatable, Sendable {
     var goal: Climb? { climbs.first { $0.id == goalID } }
     var year: Year { (goal.map { [$0] } ?? climbs).year(on: now, calendar: calendar) }
 
-    var title: String { goal?.title ?? (year.total == 1 ? "1 step so far" : "\(year.total.formatted()) steps so far") }
+    var title: String { goal?.title ?? "\(year.total.formatted()) \(year.total == 1 ? "step" : "steps") toward \(climbs.count) \(climbs.count == 1 ? "goal" : "goals")" }
 
-    /// Orange once today's steps are done, or the goal is reached.
-    var isWarm: Bool {
-        if let goal { return goal.isSummited }
-        let asks = climbs.asks(on: now, calendar: calendar)
-        return !asks.isEmpty && asks.allSatisfy(\.isDone)
-    }
+    var isReached: Bool { goal?.isSummited == true }
 
     /// Where a goal stands, on its instrument: its number when that is given by
     /// hand, or else the step it is on.
@@ -71,15 +64,9 @@ nonisolated struct Card: Identifiable, Equatable, Sendable {
     var shownWeek: [Line] { Array(week.prefix(week.count == Self.lines + 1 ? Self.lines + 1 : Self.lines)) }
     var moreLines: Int { week.count - shownWeek.count }
 
-    /// What there is to swipe through: all of it, then the goals with a step
-    /// this week, and the one asked for.
-    static func pages(of climbs: [Climb], opened: UUID?, on now: Date, calendar: Calendar = .current) -> [Card] {
-        let all = Card(climbs: climbs, now: now, calendar: calendar)
-        let active = climbs.filter { !$0.timesInWeek(of: now, calendar: calendar).isEmpty }
-        let chosen = Set(active.prefix(Self.pages).map(\.id))
-        return [all] + climbs.filter { chosen.contains($0.id) || $0.id == opened }.map {
-            Card(climbs: climbs, goalID: $0.id, now: now, calendar: calendar)
-        }
+    /// What there is to swipe through: all of it, then every goal in its order.
+    static func pages(of climbs: [Climb], on now: Date, calendar: Calendar = .current) -> [Card] {
+        [Card(climbs: climbs, now: now, calendar: calendar)] + climbs.map { Card(climbs: climbs, goalID: $0.id, now: now, calendar: calendar) }
     }
 
     static func count(_ times: Int, once: Bool) -> String {
