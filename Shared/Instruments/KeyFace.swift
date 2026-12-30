@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// One key, dished for a finger. It goes down, takes your colour as it lands,
-/// and stays.
+/// One key, dished for a finger. It goes down and, if it is a step, takes your
+/// colour as it lands.
 struct KeyFace: View, Animatable {
     /// 0 standing up, 1 down.
     var press: Double
     var unit: CGFloat
+    var isYours = true
 
     @Environment(\.colorScheme) private var scheme
 
@@ -20,7 +21,7 @@ struct KeyFace: View, Animatable {
     var body: some View {
         Canvas { context, size in
             let bench = Bench(unit: unit, middle: CGPoint(x: size.width / 2, y: size.height / 2))
-            let press = min(max(press, 0), 1), body = Enamel.pressed(press, scheme)
+            let press = min(max(press, 0), 1), body = isYours ? Enamel.pressed(press, scheme) : Enamel.plain(scheme).body
             for (name, share) in Self.between(press) {
                 var context = context
                 context.opacity = share

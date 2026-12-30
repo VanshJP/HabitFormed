@@ -10,6 +10,8 @@ struct HomeView: View {
     @State private var now = Date.now
     @State private var path: [UUID] = []
     @State private var sheet: HomeSheet?
+    /// Some of the page is under the foot.
+    @State private var runsOn = false
     @AppStorage(ListenIntent.requestKey, store: ListenIntent.defaults) private var isAskedToListen = false
     /// A goal asked for through Siri.
     @AppStorage(TellIntent.wishKey) private var wish = ""
@@ -73,6 +75,9 @@ struct HomeView: View {
                 BoardList(board: board, year: climbs.year(on: now), home: home, screen: room, open: { path = [$0] }, type: type).padding(.bottom, 10)
             }
             .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.containerSize.height - $0.contentInsets.bottom < $0.contentSize.height - 12
+            } action: { runsOn = $1 }
             .onChange(of: home.spot) { _, spot in
                 // A goal just made is not on the page yet.
                 Task {
@@ -83,7 +88,7 @@ struct HomeView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { TopFade() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeFoot(home: home, share: { sheet = .share(nil) }, add: { sheet = .new("") })
+            HomeFoot(home: home, isEdged: runsOn, share: { sheet = .share(nil) }, add: { sheet = .new("") })
         }
         .accessibilityHidden(home.reached != nil)
     }

@@ -108,6 +108,10 @@ So what stands up is what is left to do, and a day done is a row of small
 lights. A number that is only typed (users, a time) has a key as well: it asks
 for the number, then lights. What can wait stands lower, below the day's own.
 
+At the foot three small round keys are tools, not steps: share, say it, new goal.
+They come back up by themselves, have no lamp and never turn orange. The
+microphone stays down for as long as it listens, and its mark moves with the voice.
+
 A goal's page has two more, for what a key at Home does not say. `Climb.dial` and
 `Dial.instrument` pick them; nobody chooses one, and no word on screen names it.
 
@@ -127,8 +131,8 @@ What holds for all of them:
 - **They are one family.** One material, one light from above, one viewpoint, one
   gap. A new part takes its sizes from `Bench` and `Barrel`, never its own.
 - **The shape says what to do.** What is up can be pressed; what is down has
-  been. Fine ridges are turned, and are only there where a thumb can turn
-  something.
+  been. Wide is a step, round is a tool. Fine ridges are turned, and are only
+  there where a thumb can turn something.
 - **Nothing is there that says nothing.** No tray around a part, no noughts
   before a number. On a drum one digit is read, and the faint edge of the next
   on either side is what says that it turns.
@@ -178,9 +182,11 @@ control.
 - **Home** (`Home/`): the counter, the scale, the day's keys (a handful at most),
   the keys that can wait, then a line for each goal with how far it has come.
   Tap a goal for its page. At the foot, always: Share, say it, new goal, and over
-  them one line for what was just written, with Undo. Nothing moves as things are
-  done. `Room` fits the counter to the phone, so the keys come up to the thumb.
-  When a goal is reached the page is its own: every step it took, lit.
+  them one line for what was just written, with Undo. The page goes in under the
+  foot at an edge, not a fade; with nothing under it there is no edge. Nothing
+  moves as things are done. `Room` fits the counter to the phone, so the keys come
+  up to the thumb. When a goal is reached the page is its own: every step it took,
+  lit.
 - **New goal** (`NewGoal/`): one question, typed or said, and under it a blank key.
   As soon as the words are understood the key comes up with the first step on it.
   Then the plan, and Start.
@@ -202,8 +208,8 @@ Quiet objects, lit well, on a plain panel.
 
 - **The panel** is one flat colour, light by day and dark at night. Words sit
   straight on it. No cards, plates, borders or shadows drawn in code: depth
-  belongs to the instruments. A hairline may part two rows. System sheets, menus
-  and the keyboard keep their system look.
+  belongs to the instruments. A hairline may part two rows, and the foot has an
+  edge. System sheets, menus and the keyboard keep their system look.
 - **Orange is today, and it is small**: the lamp of what you did, the digits it
   changed, today's dot, the needle once you moved it. It is never a field, a bar
   or a button. With nothing done yet there is none on Home. Only a goal

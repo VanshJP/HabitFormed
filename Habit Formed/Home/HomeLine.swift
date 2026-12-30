@@ -46,7 +46,7 @@ struct HomeLine: View {
                 Button { home.answer(false) } label: { Text("No").padding(.horizontal, 16) }.buttonStyle(.words)
             }
         }
-        .padding(.bottom, 4)
+        .padding(.top, 11)
     }
 
     private func name(of guess: Heard.Entry, in climb: Climb?) -> String {
@@ -56,7 +56,7 @@ struct HomeLine: View {
 
     private struct Said: ViewModifier {
         func body(content: Content) -> some View {
-            content.font(.face(.step)).multilineTextAlignment(.center).lineLimit(3).frame(minHeight: Metrics.touch)
+            content.font(.face(.step)).multilineTextAlignment(.center).lineLimit(3).padding(.top, 9).frame(minHeight: Metrics.touch)
         }
     }
 }

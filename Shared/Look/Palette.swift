@@ -10,8 +10,6 @@ nonisolated struct Palette: Equatable, Sendable {
     var hairline: Color
     /// What you did today. A little of it, never a field of it.
     var flag: Color
-    /// Words on `flag`.
-    var onFlag = Color.white
 
     static let day = Palette(
         panel: Color(214, 212, 208), ink: Color(23, 23, 23), quiet: Color(82, 83, 84), hairline: Color(23, 23, 23, 0.13), flag: Color(238, 101, 49)
