@@ -17,7 +17,8 @@ nonisolated struct Card: Identifiable, Equatable, Sendable {
     var id: UUID { goalID ?? Self.everyID }
 
     var goal: Climb? { climbs.first { $0.id == goalID } }
-    var year: Year { (goal.map { [$0] } ?? climbs).year(on: now, calendar: calendar) }
+    /// One goal's is of all that is for it as well.
+    var year: Year { goal.map { climbs.year(of: $0, on: now, calendar: calendar) } ?? climbs.year(on: now, calendar: calendar) }
 
     var title: String { goal?.title ?? "\(year.total.formatted()) \(year.total == 1 ? "step" : "steps") toward \(climbs.count) \(climbs.count == 1 ? "goal" : "goals")" }
 
@@ -33,14 +34,16 @@ nonisolated struct Card: Identifiable, Equatable, Sendable {
 
     /// The step, when the instrument does not say what it counts.
     var step: String? {
-        guard let goal, let dial, dial.way == .once || dial.way == .left && ["left", "more"].contains(where: dial.words.hasPrefix) else { return nil }
-        return goal.currentLeg?.title
+        guard let goal, let dial, dial.way == .once || dial.way == .done && ["times", "time", "this week"].contains(where: dial.words.hasSuffix) else { return nil }
+        return goal.currentLeg.flatMap { $0.title == goal.title ? nil : $0.title }
     }
 
-    /// "340 of 10,000 users, for October 5".
+    /// "340 of 10,000 users, for October 5". What the drums over it say already
+    /// is left out.
     var standing: String? {
         guard let goal else { return nil }
-        return goal.isSummited ? goal.headline : "\(goal.headline), for \(monthDay(goal.summitOn))"
+        if goal.isSummited || goal.currentLeg?.goesOn == true { return goal.headline }
+        return goal.headline.isEmpty || goal.number != nil && dial?.way == .done ? "For \(monthDay(goal.summitOn))" : "\(goal.headline), for \(monthDay(goal.summitOn))"
     }
 
     struct Line: Identifiable, Equatable, Sendable {
@@ -54,10 +57,13 @@ nonisolated struct Card: Identifiable, Equatable, Sendable {
     /// What was done this week, a line for each step of each goal.
     var week: [Line] {
         climbs.filter { goalID == nil || $0.id == goalID }.flatMap { climb in
-            let times = climb.timesInWeek(of: now, calendar: calendar)
-            return climb.legs.compactMap { leg in
-                times[leg.id].map { Line(id: leg.id, title: leg.title, count: Self.count($0, once: leg.isOnce)) }
+            var times = climb.timesInWeek(of: now, calendar: calendar)
+            let lines = climb.legs.compactMap { leg in
+                times.removeValue(forKey: leg.id).map { Line(id: leg.id, title: leg.title, count: Self.count($0, once: leg.isOnce)) }
             }
+            // Steps since taken off its plan still count, and go by its name.
+            let others = times.values.reduce(0, +)
+            return lines + (others > 0 ? [Line(id: climb.id, title: climb.title, count: Self.count(others, once: false))] : [])
         }
     }
 

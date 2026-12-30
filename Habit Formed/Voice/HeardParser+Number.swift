@@ -11,10 +11,6 @@ nonisolated extension HeardParser {
 
     private func digits(_ clause: Clause) -> String { clause.words.map { $0.isMoney ? "$" + $0.text : $0.text }.joined(separator: " ") }
 
-    private func changed(_ goal: Profile, _ delta: Double, _ clause: Clause, _ day: Date) -> Placed {
-        .found([reading(max(0, goal.climb.numberNow + delta), goal, clause, day, change: delta)])
-    }
-
     /// Body weight, body fat, a lift: only ever given.
     func measured(_ goal: Profile, _ clause: Clause, _ day: Date) -> Placed {
         guard let number = goal.climb.number else { return step(goal, clause, day) }

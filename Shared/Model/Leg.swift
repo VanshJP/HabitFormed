@@ -30,7 +30,7 @@ final class Leg {
         set {
             title = newValue.title
             note = newValue.note
-            times = max(1, newValue.times)
+            times = newValue.goesOn ? 0 : max(1, newValue.times)
             perWeek = min(max(newValue.perWeek, 0), 7)
             gate = newValue.gate
             adds = newValue.adds

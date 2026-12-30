@@ -5,7 +5,11 @@ import Foundation
 nonisolated enum Agreement {
     static func of(_ rules: Heard, _ model: [ModelItem]?, _ parser: HeardParser, _ said: String) -> Heard {
         var heard = both(rules, model, parser, said)
-        let unsure = heard.entries.filter { isUnsure($0, parser) }
+        if parser.isAdrift(said) {
+            for i in heard.entries.indices { heard.entries[i].isAdrift = true }
+            for i in heard.guesses.indices { heard.guesses[i].isAdrift = true }
+        }
+        let unsure = heard.entries.filter { $0.isAdrift || isUnsure($0, parser) }
         heard.entries.removeAll(where: unsure.contains)
         heard.guesses = unsure + heard.guesses
         return heard
@@ -97,6 +101,14 @@ nonisolated enum Agreement {
     /// where the sums added, or money taken out where they put it in.
     private static func corrected(_ found: HeardParser.ModelEntry, _ parser: HeardParser) -> Heard.Entry? {
         var entry = found.entry
+        if entry.isReading, let change = entry.change, let goal = parser.matcher.profile(entry.goalID), [.money, .tally].contains(goal.counts) {
+            switch found.kind {
+            case .total?: (entry.what, entry.change) = (.reading(abs(change)), nil)
+            case .taken? where change > 0 && goal.counts == .money: (entry.what, entry.change) = (.reading(max(0, goal.climb.numberNow - change)), -change)
+            default: return nil
+            }
+            return entry
+        }
         guard case .step(let leg, let count, let amount?) = entry.what,
               let counts = parser.matcher.profile(entry.goalID)?.counts else { return nil }
         switch found.kind {

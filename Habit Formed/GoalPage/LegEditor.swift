@@ -11,7 +11,7 @@ struct LegEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        SheetPage(detents: [.height(470), .large]) {
+        SheetPage(detents: [.height(520), .large]) {
             SheetField(label: "Step", text: $leg.title, prompt: "What you will do")
                 .focused($isFocused)
                 // Return closes the keyboard, it does not start a new line.

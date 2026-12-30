@@ -34,7 +34,7 @@ nonisolated struct ModelPrompt {
     }
 
     private func steps(_ climb: Climb) -> String {
-        climb.legs.filter { !climb.isDone($0) }.map(\.title).joined(separator: ", ")
+        climb.legs.isEmpty ? climb.numberName.lowercased() : climb.legs.filter { !climb.isDone($0) }.map(\.title).joined(separator: ", ")
     }
 
     func schema(hasNumber: [Bool]) throws -> GenerationSchema {

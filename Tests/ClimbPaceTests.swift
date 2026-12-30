@@ -76,7 +76,7 @@ extension Climb {
         #expect(goal.week(of: on(0), calendar: calendar) == (3, 3))
         #expect(goal.slack(of: run, on: on(1), calendar: calendar) == 6)
         #expect(goal.stepsTaken == 3)
-        #expect(goal.dial(on: on(0), calendar: calendar).value == 9)
+        #expect(goal.dial(on: on(0), calendar: calendar).short == "3 of 12 times")
     }
 
     @Test func morePullsThanAStretchHoldsCarryOn() {

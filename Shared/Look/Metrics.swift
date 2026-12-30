@@ -20,6 +20,10 @@ nonisolated enum Motion {
     static let press = Animation.spring(duration: 0.12, bounce: 0)
     /// The same key let up by its spring.
     static let lift = Animation.spring(duration: 0.26, bounce: 0.2)
+    /// The scale under a finger: it follows, and never quite keeps up.
+    static let heavy = Animation.spring(duration: 0.16, bounce: 0)
+    /// The scale dropping into the line it was left by.
+    static let seat = Animation.spring(duration: 0.2, bounce: 0.1)
     /// A goal reached, coming over the page.
     static let finish = Animation.timingCurve(0.5, 0, 0.2, 1, duration: 0.85)
     /// Everything else.

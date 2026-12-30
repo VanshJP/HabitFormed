@@ -105,6 +105,22 @@ struct HeardTests {
         #expect(HeardFixtures.read(said, HeardFixtures.four, mode: .newGoal) == "wish")
     }
 
+    /// With no steps to its name a number is set, or moved, by what was said.
+    nonisolated static let plainly: [(String, String)] = [
+        ("weighed 178", "weight=178"), ("I lost 2 pounds", "weight=178"), ("stepped on the scale", "-"),
+        ("I have 400 users", "users=400"), ("got 3 new users", "users=343"), ("we're at 512 users now", "users=512"),
+        ("saved $200", "savings=1400"), ("savings is at $1,500", "savings=1500"), ("dipped into savings for 200", "savings=1000"),
+        ("saved $200 and moved another $50 to savings", "savings=1450"), ("wrote 500 words", "novel=18000"),
+        ("lifted", "gym"), ("lifted for 30 minutes", "gym"), ("went to the gym twice", "gym*2"), ("made a TikTok", "tiktok"),
+        ("lifted and weighed 178", "gym weight=178"), ("created two TikToks and got 10 new users", "tiktok*2 users=350"),
+        ("cooked dinner", "- ?"),
+    ]
+
+    @Test(arguments: plainly) func aNumberWithNoSteps(_ said: String, _ expected: String) {
+        let got = HeardFixtures.read(said, HeardFixtures.plain)
+        #expect(got == expected, "FAIL plain «\(said)» want \(expected) got \(got)")
+    }
+
     @Test func aLegThatIsTheBookItself() {
         let goal = HeardFixtures.goal("Read 24 books", "24 books", 0, unit: "books", target: 24, now: 9, [
             HeardFixtures.leg("Finish a book", 15, 1, gate: 24, adds: 1),
@@ -133,6 +149,8 @@ struct HeardTests {
             case .entry(let entry): HeardFixtures.render(Heard(entries: [entry]), [climb])
             }
         }
+        for climb in HeardFixtures.plain.prefix(4) { #expect(rule(climb, nil) == "ask" && rule(climb, 300) == HeardFixtures.key(climb) + "=300") }
+        #expect(rule(HeardFixtures.plain[4], nil) == "gym")
         #expect(rule(words, nil) == "ask")
         #expect(rule(words, 18_000) == "novel=18000")
         #expect(rule(HeardFixtures.weight, nil) == "ask")

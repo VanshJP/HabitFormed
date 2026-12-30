@@ -35,6 +35,8 @@ nonisolated struct Heard: Equatable, Sendable {
         /// Set when a reading was said as a rise or fall, so it can be added to
         /// wherever the number stands when it is written.
         var change: Double?
+        /// Its day was said with the rest of the sentence, and not understood.
+        var isAdrift = false
     }
 }
 

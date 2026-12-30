@@ -2,6 +2,10 @@ import SwiftUI
 
 /// The scale. Slide it to today's weight, or tap it to type. It is saved as it
 /// comes to rest, and the last of a day is the one that counts.
+///
+/// It is stiff, like the collar of a good coffee grinder: it takes a push to
+/// start, turns less than the finger does, sits in every line on the way, and
+/// stops where it is left.
 struct ScaleTouch: View {
     var ask: Ask
     var home: HomeModel
@@ -12,79 +16,53 @@ struct ScaleTouch: View {
     @State private var tape: Double?
     @State private var isSliding = false
 
+    /// How stiff it is. Nothing here can be judged in a simulator.
+    private enum Collar {
+        /// How far a finger goes before it gives, in points.
+        static let start: CGFloat = 6
+        /// How far it turns for as far as the finger goes.
+        static let gear = 0.7
+        /// How firmly it sits in a line, 0 to 1: slow to leave, then all at once.
+        static let seat = 0.9
+    }
+
     var body: some View {
         let value = tape ?? ask.dial.value
         ScaleFace(value: value, unit: unit, morning: ask.dial.morning)
-            .motion(isSliding ? nil : Motion.roll, value: value)
+            .motion(isSliding ? Motion.heavy : Motion.seat, value: value)
             .contentShape(Reach(ask.dial.instrument, unit: unit))
             .onTapGesture(perform: type)
-            .gesture(Slide(move: move, end: end, drop: { (tape, isSliding) = (nil, false) }))
-            .onChange(of: ask.dial.value) { if !isSliding { tape = nil } }
+            .gesture(Slide(axis: .horizontal, move: move, end: { slid, _ in end(slid) }, drop: { (tape, isSliding, home.weighing) = (nil, false, nil) }))
+            .onChange(of: ask.dial.value) { if !isSliding { (tape, home.weighing) = (nil, nil) } }
     }
 
-    private func at(_ slid: CGFloat) -> Double { max(0, ask.dial.value - Double(slid / unit) / ScaleFace.whole) }
+    /// How many lines a finger has turned it, on its way from one to the next.
+    static func lines(slid: CGFloat, unit: CGFloat) -> Double {
+        let push = max(abs(slid) - Collar.start, 0) * Collar.gear
+        let lines = Double((slid < 0 ? push : -push) / unit) / ScaleFace.whole / Tape.line
+        return lines - Collar.seat * sin(2 * .pi * lines) / (2 * .pi)
+    }
+
+    private func at(_ slid: CGFloat) -> Double { max(0, ask.dial.value + Self.lines(slid: slid, unit: unit) * Tape.line) }
+
+    private func line(_ value: Double) -> Int { Int((value / Tape.line).rounded()) }
 
     private func move(_ slid: CGFloat) {
         if !isSliding { Haptics.ready() }
-        let was = tape ?? ask.dial.value, now = at(slid)
-        if was.rounded(.down) != now.rounded(.down) { Haptics.tick() } else if Int(was * 10) != Int(now * 10) { Haptics.graze() }
+        let was = line(tape ?? ask.dial.value), now = at(slid)
+        if was != line(now) {
+            Haptics.seat(isWhole: line(now).isMultiple(of: 10))
+            home.weighing = .init(goalID: ask.goalID, value: Double(line(now)) * Tape.line)
+        }
         (tape, isSliding) = (now, true)
     }
 
-    private func end(_ slid: CGFloat, _ speed: CGFloat) {
-        let step = ask.dial.unit
-        let rest = (at(slid + speed * 0.04) / step).rounded() * step
+    private func end(_ slid: CGFloat) {
+        let step = ask.dial.unit, rest = (at(slid) / step).rounded() * step
         (tape, isSliding) = (rest, false)
         Haptics.land()
         // Slid back to where it was: nothing to write.
-        guard abs(rest - ask.dial.value) > step / 2 else { return tape = nil }
+        guard abs(rest - ask.dial.value) > step / 2 else { return (tape, home.weighing) = (nil, nil) }
         home.give(ask, rest)
-    }
-}
-
-/// A finger moving sideways, and only sideways: up and down is the page's.
-private struct Slide: UIGestureRecognizerRepresentable {
-    var move: (CGFloat) -> Void
-    /// How far it went, and how fast it was going.
-    var end: (CGFloat, CGFloat) -> Void
-    var drop: () -> Void
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Sideways { Sideways() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.maximumNumberOfTouches = 1
-        pan.delegate = context.coordinator
-        return pan
-    }
-
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
-        let slid = pan.translation(in: pan.view).x
-        switch pan.state {
-        case .began, .changed: move(slid)
-        case .ended: end(slid, pan.velocity(in: pan.view).x)
-        case .cancelled, .failed: drop()
-        default: break
-        }
-    }
-
-    final class Sideways: NSObject, UIGestureRecognizerDelegate {
-        /// A thumb that starts by the edge is going back, not weighing.
-        private static let edge: CGFloat = 32
-
-        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            touch.location(in: nil).x > Self.edge
-        }
-
-        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-            guard let pan = gesture as? UIPanGestureRecognizer else { return true }
-            let speed = pan.velocity(in: pan.view)
-            return abs(speed.x) > abs(speed.y)
-        }
-
-        /// The page's scroll, and the swipe back, wait to see which way it goes.
-        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
-        }
     }
 }

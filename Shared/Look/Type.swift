@@ -6,6 +6,8 @@ nonisolated enum Face: Sendable {
     case title
     /// A row's own words.
     case step
+    /// The same, under its goal's name.
+    case part
     case body
     case small
     case tiny
@@ -16,6 +18,7 @@ extension Font {
         switch style {
         case .title: .system(.title, weight: .semibold)
         case .step: .system(.title3, weight: .semibold)
+        case .part: .system(.body, weight: .semibold)
         case .body: .system(.body, weight: .medium)
         case .small: .system(.subheadline, weight: .medium)
         case .tiny: .system(.footnote, weight: .medium)

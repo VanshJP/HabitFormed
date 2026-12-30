@@ -87,6 +87,19 @@ import Testing
         #expect(home.undoes == nil)
     }
 
+    /// A step checked off in a plan has its Undo too, and one taken back leaves
+    /// none behind, or it would take back something else.
+    @Test func aStepOfAPlanHasItsUndo() throws {
+        let home = HomeModel()
+        let goal = try goal([walk, shoes])
+        home.check(shoes, of: goal.climb, isDone: false)
+        #expect(home.undoes == "Buy shoes")
+        #expect(goal.climb.steps.map(\.legID) == [shoes.id])
+        home.check(shoes, of: goal.climb, isDone: true)
+        #expect(home.undoes == nil)
+        #expect(goal.climb.steps.isEmpty)
+    }
+
     /// What went on another day says which, or it would look as if it had not
     /// been written.
     @Test func theNoteNamesAnotherDay() throws {
@@ -99,5 +112,137 @@ import Testing
         #expect(Logbook.apply([entry(.reading(182.4))])?.words == "Yesterday: Weight 182.4")
         #expect(Logbook.apply([entry(step), entry(.reading(182.2))])?.words == "Yesterday: Walk for 30 minutes, Weight")
         #expect(goal.climb.numberNow == 181.8)
+    }
+
+    // MARK: - Turned by hand
+
+    private let lift = Climb.Leg(title: "Lift", times: 0, perWeek: 3)
+
+    private func done(_ goal: Goal, _ leg: Climb.Leg) -> Double { goal.climb.dial(for: .step(leg), on: .now).value }
+
+    /// Three at once are one act, and one Undo.
+    @Test func turnedUpByThree() throws {
+        let goal = try goal([lift])
+        let receipt = try #require(Logbook.turn(goal.id, leg: lift.id, by: 3))
+        #expect(done(goal, lift) == 3 && goal.climb.steps.allSatisfy { $0.day == today })
+        #expect(receipt.words == "Lift, 3 times" && !receipt.isTakingBack)
+        #expect(Logbook.takeBack() != nil)
+        #expect(goal.climb.steps.isEmpty)
+    }
+
+    /// Down takes the last ones first, whatever day they are of, and Undo puts
+    /// back the very same.
+    @Test func turnedDownAndUndone() throws {
+        let goal = try goal([lift])
+        let start = try #require(Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start)
+        for hour in 1...3 { goal.check(lift.id, on: start, at: start.addingTimeInterval(Double(hour) * 60), fromHealth: hour == 1) }
+        let before = goal.climb.steps
+        let receipt = try #require(Logbook.turn(goal.id, leg: lift.id, by: -2))
+        #expect(goal.climb.steps == Array(before.prefix(1)))
+        #expect(receipt.words == "Lift, twice" && receipt.isTakingBack)
+        #expect(Logbook.takeBack()?.isTakingBack == true)
+        #expect(goal.climb.steps == before && (goal.steps ?? []).count(where: \.fromHealth) == 1)
+        // No further than there is.
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: -9)?.changes[0].gone?.count == 3)
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: -1) == nil)
+    }
+
+    /// Down and straight up again leaves every step on the day it was done.
+    @Test func turnedDownAndUpAgain() throws {
+        let goal = try goal([lift])
+        let start = try #require(Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start)
+        for hour in 1...3 { goal.check(lift.id, on: start, at: start.addingTimeInterval(Double(hour) * 60)) }
+        let before = goal.climb.steps
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: -2) != nil)
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: 1) == nil)
+        #expect(goal.climb.steps == Array(before.prefix(2)))
+        // One more than there were is today's.
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: 2)?.changes[0].steps.count == 1)
+        #expect(goal.climb.steps.count == 4 && Array(goal.climb.steps.prefix(3)) == before)
+        #expect(goal.climb.steps.last?.day == today)
+    }
+
+    /// The same with the keys, one at a time.
+    @Test func pressedDownTwiceAndUpTwice() throws {
+        let goal = try goal([lift])
+        let start = try #require(Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start)
+        for hour in 1...3 { goal.check(lift.id, on: start, at: start.addingTimeInterval(Double(hour) * 60)) }
+        let before = goal.climb.steps
+        for by in [-1, -1, 1, 1] { _ = Logbook.turn(goal.id, leg: lift.id, by: by) }
+        #expect(goal.climb.steps == before)
+        for by in [-1, -1, 2] { _ = Logbook.turn(goal.id, leg: lift.id, by: by) }
+        #expect(goal.climb.steps == before)
+    }
+
+    /// Nine books said and none of them steps: turned down, it is eight.
+    @Test func aTotalThatWasGivenIsGivenAgain() throws {
+        let book = Climb.Leg(title: "Finish a book", times: 24, perWeek: 1, gate: 24, adds: 1, everyDays: 14)
+        let goal = try goal([book], number: .init(unit: "books", start: 0, target: 24))
+        #expect(log(goal, .reading(9)) != nil)
+        #expect(Logbook.turn(goal.id, leg: book.id, by: 1)?.words == "Finish a book")
+        #expect(goal.climb.numberNow == 10)
+        #expect(Logbook.turn(goal.id, leg: book.id, by: -1)?.isTakingBack == true)
+        #expect(goal.climb.numberNow == 9)
+        #expect(Logbook.turn(goal.id, leg: book.id, by: -1)?.isTakingBack == false)
+        #expect(goal.climb.numberNow == 8)
+        #expect(Logbook.takeBack() != nil)
+        #expect(goal.climb.numberNow == 9)
+        // Down past today's: its step goes too, and Undo brings all of it back.
+        _ = Logbook.turn(goal.id, leg: book.id, by: 1)
+        let steps = goal.climb.steps
+        #expect(goal.climb.numberNow == 10 && steps.count == 1)
+        #expect(Logbook.turn(goal.id, leg: book.id, by: -3)?.words == "Books 10 to 7")
+        #expect(goal.climb.numberNow == 7 && goal.climb.steps.isEmpty)
+        #expect(Logbook.takeBack() != nil)
+        #expect(goal.climb.numberNow == 10 && goal.climb.steps == steps)
+    }
+
+    /// $1,200 was not twelve steps of $100, so it is never taken apart.
+    @Test func anotherAmountIsNotTakenApart() throws {
+        let save = Climb.Leg(title: "Move $100 to savings", times: 50, perWeek: 1, gate: 5_000, adds: 100)
+        let goal = try goal([save], number: .init(unit: "$", start: 0, target: 5_000))
+        #expect(log(goal, .step(legID: save.id, count: 1, amount: 1_200))?.words == "Saved $0 to $1,200")
+        #expect(Logbook.turn(goal.id, leg: save.id, by: 1)?.words == "Move $100 to savings")
+        #expect(Logbook.turn(goal.id, leg: save.id, by: -2) != nil)
+        #expect(goal.climb.numberNow == 1_100 && goal.climb.steps.map(\.adds) == [1_200])
+        #expect(Logbook.takeBack() != nil)
+        #expect(goal.climb.numberNow == 1_300)
+    }
+
+    /// However many it was turned by, it is one act, and one Undo takes it back.
+    @Test func aLongTurnIsTakenBackWhole() throws {
+        let book = Climb.Leg(title: "Finish a book", times: 24, perWeek: 1, gate: 24, adds: 1, everyDays: 14)
+        let read = try goal([book], number: .init(unit: "books", start: 0, target: 24))
+        #expect(log(read, .reading(9)) != nil)
+        #expect(read.climb.dial(for: .step(book), on: .now).room == 15)
+        #expect(Logbook.turn(read.id, leg: book.id, by: 20) != nil)
+        #expect(read.climb.numberNow == 29 && read.summitedAt != nil)
+        #expect(Logbook.takeBack() != nil)
+        #expect(read.climb.numberNow == 9 && read.summitedAt == nil)
+
+        let short = Climb.Leg(title: "Run 2 miles", times: 4, perWeek: 3), long = Climb.Leg(title: "Run 4 miles", times: 6, perWeek: 3)
+        let run = try goal([short, long])
+        #expect(run.climb.dial(for: .step(short), on: .now).room == 4)
+        #expect(Logbook.turn(run.id, leg: short.id, by: 7) != nil)
+        #expect(run.climb.currentLeg?.id == long.id && run.climb.steps.count == 7)
+        #expect(Logbook.takeBack() != nil)
+        #expect(run.climb.steps.isEmpty)
+    }
+
+    /// A week has no most: a fourth time in it is a fourth time.
+    @Test func aWeekHasNoEnd() throws {
+        let goal = try goal([lift])
+        #expect(goal.climb.dial(for: .step(lift), on: .now).room == nil)
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: 5) != nil)
+        #expect(done(goal, lift) == 5)
+    }
+
+    /// "Take back the run" is never answered by putting one back.
+    @Test func takingBackAGoalNeverAdds() throws {
+        let goal = try goal([lift])
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: 2) != nil)
+        #expect(Logbook.turn(goal.id, leg: lift.id, by: -1) != nil)
+        #expect(Logbook.takeBack(goal.id)?.isTakingBack == false)
+        #expect(goal.climb.steps.isEmpty)
     }
 }

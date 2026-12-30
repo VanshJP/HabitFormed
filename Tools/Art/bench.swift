@@ -1,4 +1,4 @@
-// Bakes one instrument: bench <wheel1...wheel6 | key-up | key-rest | key-down | week-up | week-rest | week-down | scale | bar-up | bar-rest | bar-down> <day|night> <passes> <folder>
+// Bakes one instrument: bench <wheel1...wheel6 | key-up | key-rest | key-down | week-up | week-rest | week-down | scale | bar-up | bar-rest | bar-down | bar-deep> <day|night> <passes> <folder>
 import AppKit
 import Metal
 
@@ -12,7 +12,8 @@ if name.hasPrefix("wheel") {
     u.scene = name.hasPrefix("key") ? 1 : name.hasPrefix("week") ? 2 : name.hasPrefix("bar") ? 4 : 3
     // How far a key stands out of the panel: to be pressed today, resting, or
     // done and a little into it. In a week only the middle one is ever today's.
-    let heights: [Substring: Float] = ["up": 0.26, "rest": 0.10, "down": -0.05]
+    // Deep is under a finger, past where it catches.
+    let heights: [Substring: Float] = ["up": 0.26, "rest": 0.10, "down": -0.05, "deep": -0.14]
     let state = name.split(separator: "-").last!
     u.lift = heights[state] ?? 0
     if u.scene == 4, state == "up" { u.lift = 0.24 }

@@ -5,8 +5,6 @@ import SwiftUI
 struct HomeLine: View {
     var home: HomeModel
 
-    @Environment(\.palette) private var palette
-
     var body: some View {
         ZStack {
             if home.isListening {
@@ -16,24 +14,11 @@ struct HomeLine: View {
             } else if let note = home.note {
                 Text(note).modifier(Said())
             } else if let what = home.undoes {
-                undo(what)
+                UndoLine(what: what, undo: home.undo)
             }
         }
         .frame(maxWidth: .infinity)
         .transition(.opacity)
-    }
-
-    private func undo(_ what: String) -> some View {
-        Button(action: home.undo) {
-            HStack(spacing: 12) {
-                Text(what).foregroundStyle(palette.quiet).lineLimit(2).minimumScaleFactor(0.8)
-                Text("Undo").fontWeight(.semibold)
-            }
-            .font(.face(.body))
-            .frame(minHeight: Metrics.touch)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
     }
 
     /// The day, or the number, was not understood for certain.

@@ -18,6 +18,15 @@ nonisolated extension Climb {
         return (number.goesDown ? all.min() : all.max()) ?? numberNow
     }
 
+    /// How far it has come, 0 to 1.
+    var reach: Double {
+        guard let number, number.target != number.start else { return 0 }
+        return min(max((numberBest - number.start) / (number.target - number.start), 0), 1)
+    }
+
+    /// "6,580 users to go".
+    var toGo: String { number.map { "\($0.text(abs($0.target - numberNow))) to go" } ?? "" }
+
     func isPast(_ gate: Double) -> Bool {
         number?.goesDown == true ? numberBest <= gate : numberBest >= gate
     }
@@ -25,7 +34,7 @@ nonisolated extension Climb {
     /// Whether anyone but you can say where the number is: a weight, not a
     /// count of books. It can be given on any day.
     var isGivenByHand: Bool {
-        number != nil && legs.last { $0.gate != nil }.map { $0.adds == 0 } ?? false
+        number != nil && legs.last { $0.gate != nil }.map { $0.adds == 0 } ?? !legs.contains { $0.adds != 0 }
     }
 
     /// "Weigh in and write it down": a step that was only ever the number, and
@@ -57,7 +66,8 @@ nonisolated extension Climb {
 
     /// Whether the goal's number has to be given by hand now.
     var needsReadings: Bool {
-        number != nil && currentLeg.map { $0.gate != nil && $0.adds == 0 } ?? false
+        if isOnlyNumber { return isGivenByHand && !isSummited }
+        return number != nil && currentLeg.map { $0.gate != nil && $0.adds == 0 } ?? false
     }
 
     /// Asked for a week after it was last given, never sooner.

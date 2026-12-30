@@ -2,10 +2,12 @@ import Foundation
 import SwiftData
 
 extension Goal {
-    /// Begins a goal, after the others.
+    /// Begins a goal, after the others. `reading` is where its number has come to
+    /// already.
     @discardableResult
-    static func begin(_ plan: Plan, startsOn: Date, among goals: [Goal]) -> Goal {
+    static func begin(_ plan: Plan, startsOn: Date, among goals: [Goal], partOf: UUID? = nil, at reading: Double? = nil) -> Goal {
         let goal = Goal(title: plan.title, name: plan.name, startsOn: startsOn, summitOn: plan.summitOn)
+        goal.isUndated = !plan.saysDay
         goal.place = (goals.map(\.place).max() ?? -1) + 1
         if let number = plan.number {
             goal.hasNumber = true
@@ -19,6 +21,8 @@ extension Goal {
             Store.context.insert(leg)
             leg.goal = goal
         }
+        goal.partOf = partOf
+        if let reading { goal.record(reading) }
         Store.didChange()
         return goal
     }

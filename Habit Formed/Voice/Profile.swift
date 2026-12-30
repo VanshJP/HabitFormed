@@ -17,7 +17,7 @@ nonisolated struct Profile: Sendable {
         let title = Words.of("\(climb.title) \(climb.name)")
         add(title, stem: 6, tag: 5)
         if let number = climb.number, !number.unit.isEmpty {
-            let unit = Words.of(number.isMoney ? "save saving dollar" : number.unit)
+            let unit = Words.of(number.isMoney ? "save saving savings dollar" : number.unit)
             add(unit, stem: 6, tag: 5)
             if ["lb", "kg", "%"].contains(number.unit), !Lexicon.tags(of: title).contains("gym") { tags["weigh"] = 5 }
         }

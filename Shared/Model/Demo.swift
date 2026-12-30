@@ -2,14 +2,15 @@ import Foundation
 import SwiftData
 
 /// Sample years for looking at the app, kept in memory so the real store is
-/// never touched. Launch with `-demo year`, `new` (one goal, day one), `many`
-/// (fourteen), `crowd` (twice that), a number for that many, `done` (today's
-/// steps taken) or `empty`. Add `-open new`, `share`, `goal`, `number`
+/// never touched. Launch with `-demo year` (eight goals), `new` (one, day one),
+/// `plans` (fourteen from when a goal came with steps), `many` (all of those),
+/// `crowd` (twice that), a number for that many, `done` (today's steps taken)
+/// or `empty`. Add `-open new`, `share`, `goal`, `number`
 /// or `reached` to start on that screen, with `-goal 2` for the third. Debug
 /// builds only.
 enum Demo {
     static var opens: String? { isOn ? UserDefaults.standard.string(forKey: "open") : nil }
-    /// `-words "run a half marathon"` types a new goal, `-plan 1` plans it.
+    /// `-words "run a half marathon"` types a new goal, `-plan 1` goes on from it.
     static var words: String? { isOn ? UserDefaults.standard.string(forKey: "words") : nil }
     static var goalIndex: Int { UserDefaults.standard.integer(forKey: "goal") }
 
@@ -36,18 +37,22 @@ enum Demo {
         guard let name, name != "empty" else { return }
         let chosen = switch name {
         case "new": Array(samples.prefix(1))
-        case "many": samples
-        case "crowd": samples + samples
-        default: Array((samples + samples).prefix(Int(name) ?? 5))
+        case "plans": plans
+        case "many": samples + plans
+        case "crowd": samples + plans + samples + plans
+        default: Array((samples + plans + samples + plans).prefix(Int(name) ?? samples.count))
         }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
+        var ids: [String: UUID] = [:]
         for (i, sample) in chosen.enumerated() {
             let ago = name == "new" ? 0 : sample.weeksAgo * 7
             let start = calendar.date(byAdding: .day, value: -ago, to: today) ?? today
             let end = calendar.date(byAdding: .day, value: sample.weeksLeft * 7, to: today) ?? today
             let goal = Goal(title: sample.title, name: sample.name, startsOn: start, summitOn: end)
             goal.place = i
+            ids[sample.title] = goal.id
+            goal.partOf = sample.partOf.flatMap { ids[$0] }
             if let number = sample.number {
                 goal.hasNumber = true
                 goal.unit = number.unit
@@ -61,14 +66,22 @@ enum Demo {
                 leg.goal = goal
             }
             guard ago > 0 else { continue }
-            if let reading = sample.reading {
+            if let reading = sample.reading, let number = sample.number {
+                // With no steps it was given every week, on its way to where it is.
+                for week in 1..<(sample.legs.isEmpty ? max(sample.weeksAgo, 1) : 1) {
+                    let way = pow(Double(week) / Double(sample.weeksAgo), number.goesDown ? 1 : 1.6)
+                    let at = calendar.date(byAdding: .day, value: week * 7 - sample.readAgo - ago, to: today) ?? today
+                    goal.record(((number.start + (reading - number.start) * way) * 10).rounded() / 10, at: at)
+                }
                 goal.record(reading, at: calendar.date(byAdding: .day, value: -sample.readAgo, to: today) ?? today)
             }
-            // Lived through a day at a time, missing one in six.
+            // Lived through a day at a time. What is done three times a week
+            // falls on any of its days.
             var dice = Dice(seed: i + 3)
             for day in 0..<ago {
                 guard let date = calendar.date(byAdding: .day, value: day, to: start),
-                      case .asks(let leg) = goal.climb.day(date), dice.roll() > 0.17 else { continue }
+                      case .asks(let leg) = goal.climb.day(date),
+                      dice.roll() < (leg.isOnce || leg.isSlow ? 0.83 : min(0.83, Double(leg.perWeek) / 5)) else { continue }
                 goal.check(leg.id, on: date, at: date.addingTimeInterval(36_000))
             }
         }
@@ -96,10 +109,38 @@ enum Demo {
         var reading: Double?
         /// Days since. A week is long enough to be asked again.
         var readAgo = 3
-        var legs: [Climb.Leg]
+        var legs: [Climb.Leg] = []
+        /// The title of the goal it is for, which is before it.
+        var partOf: String?
     }
 
+    /// As they are made today: a number, or one thing to do.
     private static let samples: [Sample] = [
+        Sample(title: "Lose 20 pounds", name: "20 pounds", weeksAgo: 8, weeksLeft: 20,
+               number: .init(unit: "lb", start: 192, target: 172), reading: 182.4, readAgo: 2),
+        Sample(title: "Lift for 30 minutes", name: "Lift for 30 minutes", weeksAgo: 8, weeksLeft: 52, legs: [
+            .init(title: "Lift for 30 minutes", times: 0, perWeek: 2, health: .strength),
+        ], partOf: "Lose 20 pounds"),
+        Sample(title: "Get 10,000 users on my app", name: "10,000 users", weeksAgo: 9, weeksLeft: 40,
+               number: .init(unit: "users", start: 0, target: 10_000), reading: 3_420),
+        Sample(title: "Create a TikTok", name: "Create a TikTok", weeksAgo: 6, weeksLeft: 52, legs: [
+            .init(title: "Create a TikTok", times: 0, perWeek: 5),
+        ], partOf: "Get 10,000 users on my app"),
+        Sample(title: "Meditate", name: "Meditate", weeksAgo: 12, weeksLeft: 52, legs: [
+            .init(title: "Meditate", times: 0, perWeek: 7, health: .mindful),
+        ]),
+        Sample(title: "Run a half marathon", name: "Half marathon", weeksAgo: 7, weeksLeft: 19, legs: [.init(title: "Run a half marathon")]),
+        Sample(title: "Run 4 miles", name: "Run 4 miles", weeksAgo: 7, weeksLeft: 52, legs: [
+            .init(title: "Run 4 miles", times: 0, perWeek: 3, health: .run),
+        ], partOf: "Run a half marathon"),
+        Sample(title: "Read 24 books", name: "24 books", weeksAgo: 20, weeksLeft: 30,
+               number: .init(unit: "books", start: 0, target: 24), reading: 9, legs: [
+            .init(title: "Finish a book", times: 24, perWeek: 1, gate: 24, adds: 1, everyDays: 14),
+        ]),
+    ]
+
+    /// As they were when a goal came with steps.
+    private static let plans: [Sample] = [
         Sample(title: "Run a half marathon", name: "Half marathon", weeksAgo: 7, weeksLeft: 14, legs: [
             .init(title: "Pick your race"),
             .init(title: "Run 2 miles", note: "Slow enough to talk", times: 12, perWeek: 3, health: .run),

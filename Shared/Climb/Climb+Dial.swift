@@ -41,7 +41,9 @@ nonisolated extension Climb {
     private func since(_ today: Date, calendar: Calendar, _ sum: (Climb) -> Dial) -> Dial {
         var dial = sum(self)
         let was = sum(before(today, calendar: calendar))
-        if was.way == dial.way, dial.way == .level || dial.way == .left && was.value >= dial.value { dial.morning = was.value }
+        if was.way == dial.way, dial.way == .level || dial.way == .left && was.value >= dial.value || dial.way == .done && was.value <= dial.value {
+            dial.morning = was.value
+        }
         return dial
     }
 
@@ -55,20 +57,38 @@ nonisolated extension Climb {
             days.week = week(of: leg, on: today, calendar: calendar)
             return days
         }
-        if leg.perWeek == 7, leg.adds == 0 {
-            var dial = stage(leg)
-            dial.week = week(of: leg, on: today, calendar: calendar)
-            return dial
+        if leg.adds != 0 { return total(notch: leg.adds) }
+        if isByTheWeek(leg) { return leg.isSlow ? .once(isDone: isTaken) : thisWeek(leg, on: today, calendar: calendar) }
+        var dial = stage(leg)
+        if leg.perWeek == 7 { dial.week = week(of: leg, on: today, calendar: calendar) }
+        return dial
+    }
+
+    /// Goes on week after week, or until its number gets there: there is no
+    /// saying how many times that takes.
+    private func isByTheWeek(_ leg: Leg) -> Bool { leg.goesOn || leg.adds == 0 && leg.gate != nil && number != nil }
+
+    /// The steps that its dial counts, the last one first. Turning it down takes
+    /// them back in that order.
+    func counted(by leg: Leg, on date: Date, calendar: Calendar = .current) -> [Step] {
+        var counted = steps.filter { $0.legID == leg.id }
+        if leg.adds != 0 {
+            let last = readings.map(\.at).max() ?? .distantPast
+            counted.removeAll { $0.at <= last }
+        } else if isByTheWeek(leg), let week = calendar.dateInterval(of: .weekOfYear, for: date) {
+            // Whatever comes round, also of a step since taken off its plan.
+            let once = Set(legs.filter(\.isOnce).map(\.id))
+            counted = steps.filter { !once.contains($0.legID) && $0.day >= week.start && $0.day < week.end }
         }
-        if let counter { return remaining(notch: leg.adds > 0 ? leg.adds : counter.adds) }
-        guard number != nil, leg.gate != nil else { return stage(leg) }
-        if leg.isSlow { return .left(isTaken ? 0 : 1, "left for now") }
-        guard let week = calendar.dateInterval(of: .weekOfYear, for: today) else { return stage(leg) }
-        let paced = Set(legs.filter { !$0.isOnce }.map(\.id))
-        let done = steps.count { paced.contains($0.legID) && $0.day >= week.start && $0.day <= today }
-        // No more than there are days still open to take them on.
-        let days = calendar.days(from: today, to: week.end) - (isTaken ? 1 : 0)
-        return .left(Double(min(leg.perWeek - done, days)), "left this week")
+        return counted.sorted { ($0.day, $0.at) > ($1.day, $1.at) }
+    }
+
+    /// What goes on is counted a week at a time. A day can hold several.
+    private func thisWeek(_ leg: Leg, on today: Date, calendar: Calendar) -> Dial {
+        var dial = Dial.done(Double(counted(by: leg, on: today, calendar: calendar).count), of: Double(leg.perWeek), "this week")
+        dial.isByWeek = true
+        if leg.perWeek == 7 { dial.week = week(of: leg, on: today, calendar: calendar) }
+        return dial
     }
 
     /// Every step of the week that comes round, not only this leg's: a longer
@@ -84,9 +104,10 @@ nonisolated extension Climb {
 
     private func resting(on today: Date, calendar: Calendar) -> Dial {
         if let days = withoutDial() { return days }
-        if let counter { return remaining(notch: counter.adds) }
+        if let counter { return total(notch: counter.adds) }
         if needsReadings, let number { return reading(number, now: numberNow) }
         guard let leg = currentLeg else { return .once(isDone: true) }
+        if leg.goesOn { return thisWeek(leg, on: today, calendar: calendar) }
         return leg.isOnce ? .once(isDone: false) : stage(leg)
     }
 
@@ -102,20 +123,21 @@ nonisolated extension Climb {
                     text: "\(count)", short: "\(count) \(days)")
     }
 
-    /// Times left of this stretch of the plan only; the rest is in `progress`.
+    /// Of this stretch of the plan only; the rest is in `progress`.
     private func stage(_ leg: Leg) -> Dial {
-        let left = isDone(leg) ? 0 : leg.times - done(leg)
-        // Under "Run 4 miles" a bare number could be the miles.
-        let words = leg.title.contains(where: \.isNumber) ? left == 1 ? "more time" : "more times" : "left"
-        return .left(Double(left), words)
+        .done(Double(done(leg)), of: Double(leg.times), leg.times == 1 ? "time" : "times")
     }
 
-    private func remaining(notch: Double) -> Dial {
+    /// Where the steps have brought its number. One that comes down is what is
+    /// left of it.
+    private func total(notch: Double) -> Dial {
         guard let number else { return .once(isDone: false) }
-        let left = max(number.goesDown ? numberNow - number.target : number.target - numberNow, 0)
-        let many = number.words
-        let words = many.isEmpty ? "left" : "\(left == 1 ? Dial.single(many) : many) left"
-        return .left(left, notch: notch, words, money: number.isMoney ? number.unit : "")
+        let money = number.isMoney ? number.unit : ""
+        if number.goesDown {
+            let many = number.words
+            return .left(numberNow - number.target, notch: abs(notch), many.isEmpty ? "left" : "\(many) left", money: money)
+        }
+        return .done(numberNow, of: number.target, number.words, whole: number.text(number.target), notch: abs(notch), money: money)
     }
 
     private func reading(_ number: Number, now: Double) -> Dial {

@@ -64,6 +64,7 @@ nonisolated extension Dial {
         var dial = self
         dial.value = max(0, value)
         dial.text = isTime ? Climb.Number.clock(dial.value) : dial.value.formatted(.number.precision(.fractionLength(unit < 1 ? 1 : 0)))
+        dial.short = short.replacing(text, with: dial.text)
         return dial
     }
 }

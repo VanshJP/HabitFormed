@@ -20,11 +20,17 @@ nonisolated struct Year: Equatable, Sendable {
 }
 
 nonisolated extension [Climb] {
+    /// The year of one goal and of all that is for it. The days its number was
+    /// given are days of it as well.
+    func year(of goal: Climb, on date: Date, calendar: Calendar = .current) -> Year {
+        ([goal] + parts(of: goal.id)).year(on: date, and: goal.isOnlyNumber ? goal.readings.map(\.at) : [], calendar: calendar)
+    }
+
     /// Counted from the first day of the first goal, and round again each year
     /// after, so nothing is swept away on a January first.
-    func year(on date: Date, calendar: Calendar = .current) -> Year {
+    func year(on date: Date, and others: [Date] = [], calendar: Calendar = .current) -> Year {
         let today = calendar.startOfDay(for: date)
-        let steps = flatMap(\.steps).map(\.day)
+        let steps = flatMap(\.steps).map(\.day) + others.map { calendar.startOfDay(for: $0) }
         let first = Swift.min(steps.min() ?? today, map(\.startsOn).min() ?? today, today)
         let gone = calendar.days(from: first, to: today) / Year.length * Year.length
         let start = calendar.date(byAdding: .day, value: gone, to: calendar.startOfDay(for: first)) ?? first

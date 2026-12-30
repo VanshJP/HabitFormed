@@ -37,14 +37,24 @@ nonisolated struct ReminderPlan: Equatable, Sendable {
             guard let first = asks.first else { return nil }
             var target: Target?
             if asks.count == 1, case .step(let leg) = first.kind { target = Target(goalID: first.goalID, legID: leg.id) }
-            var plan = ReminderPlan(
-                id: id(of: day, calendar: calendar), fireDate: fire, title: first.prompt,
-                body: asks.dropFirst().map(\.prompt).joined(separator: ", "), target: target
-            )
-            if case .number = first.kind { (plan.number, plan.subtitle) = (first.goalID, first.goalName) }
+            var plan = ReminderPlan(id: id(of: day, calendar: calendar), fireDate: fire, title: first.prompt, body: "", target: target)
+            if case .number = first.kind {
+                plan.body = asks.dropFirst().map(\.prompt).joined(separator: ", ")
+                (plan.number, plan.subtitle) = (first.goalID, first.goalName)
+            } else if asks.count > 1 {
+                // A number is a question, so it ends the list.
+                let all = asks.filter { !$0.isNumber } + asks.filter(\.isNumber)
+                (plan.title, plan.body) = (Self.several, all.map(\.prompt).joined(separator: ", "))
+            } else if case .step(let leg) = first.kind, leg.goesOn {
+                plan.body = first.detail?.firstUppercased ?? ""
+            }
             return plan
         }
     }
+
+    /// Over a list of them. It says what is left and not what to do when: which
+    /// day is theirs to choose.
+    static let several = "Left this week"
 
     static func id(of day: Date, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: day)

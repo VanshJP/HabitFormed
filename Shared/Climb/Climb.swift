@@ -7,8 +7,8 @@ nonisolated struct Climb: Identifiable, Equatable, Sendable {
         var id = UUID()
         var title: String
         var note = ""
-        /// How many times it is done. A gated leg plans on this many, but ends
-        /// at its gate.
+        /// How many times it is done, or 0 for what goes on week after week. A
+        /// gated leg plans on this many, but ends at its gate.
         var times = 1
         /// Times a week, or 0 for something done once.
         var perWeek = 0
@@ -22,6 +22,8 @@ nonisolated struct Climb: Identifiable, Equatable, Sendable {
         var everyDays = 0
 
         var isOnce: Bool { perWeek == 0 }
+        /// "Lift, 2 a week": never finished, only done.
+        var goesOn: Bool { times == 0 && perWeek > 0 }
         var isSlow: Bool { perWeek == 1 && everyDays > 7 }
         /// How long it takes at its own pace.
         var weeks: Double { Self.weeks(times: times, perWeek: perWeek, everyDays: everyDays) }
@@ -59,7 +61,11 @@ nonisolated struct Climb: Identifiable, Equatable, Sendable {
     var name: String
     var startsOn: Date
     var summitOn: Date
+    /// Nobody said that day: it is only the end of the year.
+    var isUndated = false
     var summitedAt: Date?
+    /// The goal it is for, when it is something done toward another.
+    var partOf: UUID?
     var place = 0
     var seed = 1
     var tone = 0
@@ -77,7 +83,7 @@ nonisolated extension Climb {
     func isDone(_ leg: Leg) -> Bool {
         if summitedAt != nil { return true }
         if let gate = leg.gate { return isPast(gate) }
-        return done(leg) >= leg.times || isPassed(leg) || isOnlyTheNumber(leg)
+        return !leg.goesOn && done(leg) >= leg.times || isPassed(leg) || isOnlyTheNumber(leg)
     }
 
     /// The number is through a camp further on, so all before it is behind you.
@@ -88,6 +94,15 @@ nonisolated extension Climb {
 
     var currentLeg: Leg? { summitedAt == nil ? legs.first { !isDone($0) } : nil }
     var isSummited: Bool { summitedAt != nil }
+
+    /// Nothing but a number to reach: no step ends at it.
+    var isOnlyNumber: Bool { number != nil && !legs.contains { $0.gate != nil } }
+
+    /// Whether nothing is left of it. A number is reached by the number alone.
+    var isReached: Bool {
+        if isOnlyNumber, let number { return isPast(number.target) }
+        return !legs.isEmpty && currentLeg == nil
+    }
 
     /// The last leg when it is done once: the thing itself.
     func isSummitLeg(_ leg: Leg) -> Bool { leg.isOnce && legs.count > 1 && leg.id == legs.last?.id }
@@ -106,6 +121,7 @@ nonisolated extension Climb {
     /// How high up the mountain, 0 to 1, each leg as tall as it is long.
     var altitude: Double {
         if isSummited { return 1 }
+        if isOnlyNumber { return reach }
         let total = legs.reduce(0) { $0 + $1.weeks }
         guard total > 0 else { return 0 }
         return legs.reduce(0) { $0 + progress($1) * $1.weeks } / total
@@ -130,8 +146,12 @@ nonisolated extension Climb {
         let nearTop = altitude >= 0.75
         if let number {
             // "182 of 170" says nothing, so a number coming down is what is left.
-            if nearTop || number.goesDown { return "\(number.text(abs(number.target - numberNow))) to go" }
+            if nearTop || number.goesDown { return toGo }
             return "\(number.text(numberNow, unit: number.isMoney)) of \(number.text(number.target, unit: !short || number.isMoney))"
+        }
+        if legs.count == 1, let leg = legs.first, leg.goesOn || leg.isOnce {
+            // One thing to do, and nothing to count down.
+            return leg.isOnce ? "" : "\(steps.count) \(steps.count == 1 ? "time" : "times")"
         }
         let left = stepsPlanned - stepsTaken
         if nearTop { return short ? "\(left) to go" : left == 1 ? "1 step to go" : "\(left) steps to go" }

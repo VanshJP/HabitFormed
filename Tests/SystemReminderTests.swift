@@ -45,9 +45,18 @@ private func week(_ climbs: [Climb], at now: Date, minute: Int = 480, sent: Bool
     @Test func severalGoalsAreListedInOrder() {
         let goals = [climb("Learn 10 words", place: 2), climb("Run 4 miles"), climb("Read for 20 minutes", place: 1)]
         let plan = week(goals, at: on(0, 7))[0]
-        #expect(plan.title == "Run 4 miles")
-        #expect(plan.body == "Read for 20 minutes, Learn 10 words")
+        #expect(plan.title == "Left this week")
+        #expect(plan.body == "Run 4 miles, Read for 20 minutes, Learn 10 words")
         #expect(plan.target == nil)
+    }
+
+    /// How the week stands, and never which day to do it on.
+    @Test func whatGoesOnSaysHowItsWeekStands() {
+        var goal = climb("Lift", perWeek: 3)
+        goal.legs[0].times = 0
+        goal.steps = [.init(legID: goal.legs[0].id, day: on(0), at: on(0, 7))]
+        let plan = week([goal], at: on(1, 7))[0]
+        #expect((plan.title, plan.body) == ("Lift", "1 of 3 this week"))
     }
 
     @Test func restDaysAreSilent() {

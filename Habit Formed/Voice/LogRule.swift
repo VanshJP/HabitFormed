@@ -18,7 +18,7 @@ nonisolated enum LogRule {
         }
         let amount = said.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
         guard let number = climb.number else { return step(nil) }
-        if single.contains(number.unit) { return step(amount ?? 1) }
+        if single.contains(number.unit), !climb.isOnlyNumber { return step(amount ?? 1) }
         // Asked "how many now?", the answer is where it stands, not how many more.
         if climb.needsReadings {
             guard let amount else { return .ask(number.question) }

@@ -162,8 +162,8 @@ private nonisolated let shapes: [Shape] = [
         take(&goal, goal.legs[0], on: 0)
         take(&goal, goal.legs[1], on: 1)
         let dial = goal.dial(on: after(2), calendar: calendar)
-        #expect((dial.value, dial.notch, dial.way) == (14, 1, .left))
-        #expect((dial.words, dial.short) == ("books left", "14 left"))
+        #expect((dial.value, dial.notch, dial.way) == (1, 1, .done))
+        #expect((dial.words, dial.short) == ("of 15 books", "1 of 15 books"))
     }
 
     @Test func aTotalsDialFollowsTheRealAmount() throws {
@@ -171,18 +171,18 @@ private nonisolated let shapes: [Shape] = [
         take(&goal, goal.legs[0], on: 0)
         goal.steps.append(.init(legID: goal.legs[1].id, day: after(1), at: after(1).addingTimeInterval(60), adds: 1_200))
         let dial = goal.dial(on: after(1), calendar: calendar)
-        #expect((dial.value, dial.notch) == (3_800, 100))
-        #expect((dial.words, dial.text, dial.short) == ("dollars left", "3,800", "$3,800 left"))
+        #expect((dial.value, dial.notch) == (1_200, 100))
+        #expect((dial.words, dial.text, dial.short) == ("of $5,000", "1,200", "$1,200 of $5,000"))
     }
 
     @Test func aPlanCountsItsStretchAndProgressHoldsTheRest() throws {
         let plan = try #require(Guide.known("run a half marathon in may", from: start))
         var goal = reach(plan, 1)
         let first = goal.dial(on: after(1), calendar: calendar)
-        #expect((first.value, first.words) == (Double(plan.legs[1].times), "more times"))
+        #expect((first.value, first.words) == (0, "of \(plan.legs[1].times) times"))
         take(&goal, goal.legs[1], on: 1)
         let next = goal.dial(on: after(1), calendar: calendar)
-        #expect(next.value == first.value - 1)
+        #expect(next.value == 1 && next.morning == 0)
         #expect(next.progress > first.progress)
     }
 
@@ -198,8 +198,7 @@ private nonisolated let shapes: [Shape] = [
     @Test func aLevelsStepDayCountsTheWeekAndItsNumberReads() throws {
         var goal = reach(try #require(Guide.known("get to 10,000 users", from: start)), 1)
         let step = goal.dial(on: after(7), calendar: calendar)
-        #expect((step.words, step.way) == ("left this week", .left))
-        #expect(step.value <= 5)
+        #expect((step.words, step.way, step.value) == ("of 5 this week", .done, 0))
         goal.readings = [.init(at: after(8), value: 340)]
         let number = try #require(goal.number)
         let dial = goal.dial(for: .number(number, now: goal.numberNow), on: after(8), calendar: calendar)

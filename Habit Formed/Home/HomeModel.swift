@@ -4,8 +4,10 @@ import SwiftUI
 /// written, what is being heard, and a goal just reached.
 @Observable
 final class HomeModel {
-    /// A goal just reached, for its own orange screen.
-    var reached: UUID?
+    /// A goal just reached, for its own screen. Undo waits under it.
+    var reached: UUID? { didSet { if reached == nil, oldValue != nil, undoes != nil { fadeUndo() } } }
+    /// What the scale reads while a finger is on it.
+    var weighing: Weighing?
     /// Heard, but not surely enough to write.
     private(set) var guesses: [Heard.Entry] = []
     /// A few words at the foot, for a moment.
@@ -22,14 +24,46 @@ final class HomeModel {
     let ear = Ear()
     @ObservationIgnored private var fading: Task<Void, Never>?
 
+    struct Weighing: Equatable {
+        var goalID: UUID
+        var value: Double
+    }
+
     var guess: Heard.Entry? { guesses.first }
+    /// The line over the foot has something to say.
+    var isSaying: Bool { isListening || guess != nil || note != nil || undoes != nil }
 
     // MARK: - Doing
 
     /// Counts one more.
     func take(_ ask: Ask, on day: Date = .now) {
         guard case .step(let leg) = ask.kind, !ask.isClosed else { return }
-        write([.init(goalID: ask.goalID, what: .step(legID: leg.id, count: 1, amount: nil), words: "", day: Calendar.current.startOfDay(for: day))])
+        write(leg, of: ask.goalID, on: day)
+    }
+
+    /// The thing itself is done, before its day.
+    func finish(_ climb: Climb) {
+        guard let leg = climb.currentLeg else { return }
+        write(leg, of: climb.id)
+    }
+
+    /// One of a plan, ahead of its turn, or taken back from its own day.
+    func check(_ leg: Climb.Leg, of climb: Climb, isDone: Bool) {
+        guard isDone else { return write(leg, of: climb.id) }
+        clear()
+        for day in Set(climb.steps.filter { $0.legID == leg.id }.map(\.day)) { Logbook.uncheck(climb.id, leg: leg.id, on: day) }
+    }
+
+    /// Turns a count, up or down, by so many. False when there was nothing to
+    /// turn back.
+    @discardableResult
+    func turn(_ ask: Ask, by count: Int) -> Bool {
+        guard case .step(let leg) = ask.kind, !ask.isClosed, count > 0 || ask.dial.value > 0 || ask.dial.way == .left else { return false }
+        let before = Store.goals().map(\.climb)
+        clear()
+        guard let receipt = Logbook.turn(ask.goalID, leg: leg.id, by: count) else { return Store.goal(ask.goalID)?.climb != before.first { $0.id == ask.goalID } }
+        receipt.isTakingBack ? offer("Took back \(receipt.words)") : tell(receipt, after: before)
+        return true
     }
 
     /// Takes back the last of a day.
@@ -60,6 +94,10 @@ final class HomeModel {
         write([guess])
     }
 
+    private func write(_ leg: Climb.Leg, of goal: UUID, on day: Date = .now) {
+        write([.init(goalID: goal, what: .step(legID: leg.id, count: 1, amount: nil), words: "", day: Calendar.current.startOfDay(for: day))])
+    }
+
     private func write(_ entries: [Heard.Entry]) {
         let before = Store.goals().map(\.climb)
         clear()
@@ -80,6 +118,7 @@ final class HomeModel {
         Task {
             try? await Task.sleep(for: .seconds(0.9))
             guard Store.goal(goal)?.summitedAt != nil else { return }
+            fading?.cancel()
             withMotion(Motion.finish) { reached = goal }
             Haptics.arrive()
         }
@@ -90,6 +129,10 @@ final class HomeModel {
     /// A second tap takes a step back too, so Undo need not stay for long.
     private func offer(_ words: String) {
         withMotion(Motion.quick) { undoes = words }
+        fadeUndo()
+    }
+
+    private func fadeUndo() {
         guard !UIAccessibility.isVoiceOverRunning else { return }
         fade(after: 8)
     }
@@ -150,7 +193,7 @@ extension HomeModel {
         spot = (outcome.takenBack ?? outcome.receipt)?.changes.first?.goalID
         if let receipt = outcome.receipt { tell(receipt, after: before) }
         if outcome.askedToUndo {
-            say(outcome.takenBack.map { "Took back \($0.words)" } ?? "Nothing to undo")
+            say(outcome.takenBack.map { "\($0.isTakingBack ? "Put" : "Took") back \($0.words)" } ?? "Nothing to undo")
         } else if outcome.receipt == nil, guesses.isEmpty, outcome.wish == nil {
             if !outcome.isQuiet { say("Didn\u{2019}t catch that") }
         }

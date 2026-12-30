@@ -58,6 +58,17 @@ nonisolated struct Drums: Equatable, Sendable {
         return wide
     }
 
+    /// Part way from one number to the next: 0 is still this one, 1 is there.
+    func toward(_ next: Drums, _ share: Double) -> Drums {
+        let from = padded(to: next.count), to = next.padded(to: from.count).nearest(to: from)
+        var part = to
+        for i in part.drums.indices {
+            part.drums[i].turn = from.drums[i].turn + (to.drums[i].turn - from.drums[i].turn) * share
+            part.drums[i].plain = to.drums[i].plain ?? from.drums[i].plain
+        }
+        return part
+    }
+
     /// Every drum the short way round from where it stands to the same digits.
     /// One that is orange leaves the way that keeps it so until it has gone.
     func nearest(to other: Drums) -> Drums {
@@ -82,7 +93,7 @@ nonisolated extension Drums {
         self.init(dial.value, unit: dial.unit, step: dial.notch, isTime: dial.isTime, least: least, touched: touched, by: faces)
         guard let morning = dial.morning else { return }
         let was = Drums(morning, unit: dial.unit, step: dial.notch, isTime: dial.isTime, least: count)
-        // A count only goes down, and one drum at a time.
+        // What is left only goes down, and one drum at a time.
         if dial.way == .left { drums[accent].plain = was.drums[was.accent].turn - 0.5...Double.infinity } else { self = since(was) }
     }
 

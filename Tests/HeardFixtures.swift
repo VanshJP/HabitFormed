@@ -80,6 +80,16 @@ nonisolated enum HeardFixtures {
     ])
     static let lifter = [weight, bench, half, goal("Meditate every day", "Meditate", 7, [leg("Meditate for 5 minutes", 60, 7, .mindful)])]
 
+    /// As goals are made now: a number with no steps, and one thing to do.
+    static let plain = [
+        goal("Lose 20 pounds", "170 lb", 0, unit: "lb", start: 190, target: 170, now: 180, []),
+        goal("Get 10,000 users on my app", "10,000 users", 1, unit: "users", target: 10_000, now: 340, []),
+        goal("Save $5,000", "$5,000", 2, unit: "$", target: 5_000, now: 1_200, []),
+        goal("Write 60,000 words", "Novel", 3, unit: "words", target: 60_000, now: 17_500, []),
+        goal("Lift for 30 minutes", "The gym", 4, [leg("Lift for 30 minutes", 0, 2, .strength)]),
+        goal("Create a TikTok", "TikTok", 5, [leg("Create a TikTok", 0, 5)]),
+    ]
+
     private static let keys = [
         "bench 225": "bench",
         "half marathon": "half", "24 books": "books", "170 lb": "weight", "$5,000": "savings", "10,000 users": "users",

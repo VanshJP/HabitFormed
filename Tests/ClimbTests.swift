@@ -31,21 +31,14 @@ extension Climb {
 
 
 @Suite struct ClimbTests {
-    @Test func threeAWeekLeavesADayBetween() {
+    /// Which three is theirs to choose: one day after another, or all at the end.
+    @Test(arguments: [[0, 1, 2], [0, 3, 6], [4, 5, 6]]) func threeAWeekIsAnyThreeDays(_ days: [Int]) {
         var goal = climb([.init(title: "Run", times: 12, perWeek: 3)])
-        #expect(goal.asks(on: 0))
-        goal.take(0, on: 0)
-        #expect(!goal.asks(on: 1))
-        #expect(goal.asks(on: 2))
-    }
-
-    @Test func aLateWeekAsksEveryDayLeft() {
-        var goal = climb([.init(title: "Run", times: 12, perWeek: 3)])
-        goal.take(0, on: 4)
-        // Two left and two days left: no rest between.
-        #expect(goal.asks(on: 5))
-        goal.take(0, on: 5)
-        #expect(goal.asks(on: 6))
+        for day in 0..<7 {
+            #expect(goal.asks(on: day) == (days.count { $0 < day } < 3))
+            if days.contains(day) { goal.take(0, on: day) }
+        }
+        #expect(goal.asks(on: 7))
     }
 
     @Test func aWeekDoneRestsUntilTheNext() {

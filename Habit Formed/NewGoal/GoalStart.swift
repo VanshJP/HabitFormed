@@ -1,20 +1,23 @@
 import SwiftUI
 
-/// The one thing the app cannot work out: where the number is now. Or the
-/// number to reach, to correct it.
+/// The one thing the app cannot work out: where the number is now.
 struct GoalStart: View {
-    var draft: GoalDraft
+    var title: String
     var number: Climb.Number
+    /// It is somewhere already, and only they know where.
+    var isUnknown: Bool
+    var back: () -> Void
+    var use: (Double) -> Void
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(spacing: 3) {
-            Text(draft.trimmed).font(.face(.small)).foregroundStyle(palette.quiet)
-            Text(draft.asksTarget ? "What do you want it to be?" : number.question).font(.face(.title)).accessibilityAddTraits(.isHeader)
-            TypedNumber(number: number, start: draft.asksTarget ? number.target : draft.start ?? 0, button: "Next") { value in
-                withMotion(Motion.quick) { draft.asksTarget ? draft.aim(at: value) : draft.begin(at: value) }
-            }
+            Button(action: back) { Text(title).font(.face(.small)).foregroundStyle(palette.quiet) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Changes the goal")
+            Text(number.question).font(.face(.title)).accessibilityAddTraits(.isHeader)
+            TypedNumber(number: number, start: isUnknown ? 0 : number.start, button: "Start", takesStart: !isUnknown, use: use)
             Spacer(minLength: 0)
         }
         .multilineTextAlignment(.center)

@@ -10,8 +10,8 @@ struct HomeView: View {
     @State private var now = Date.now
     @State private var path: [UUID] = []
     @State private var sheet: HomeSheet?
-    /// Some of the page is under the foot.
-    @State private var runsOn = false
+    /// How much of the page is under the foot.
+    @State private var under = HomeFoot.Under.nothing
     @AppStorage(ListenIntent.requestKey, store: ListenIntent.defaults) private var isAskedToListen = false
     /// A goal asked for through Siri.
     @AppStorage(TellIntent.wishKey) private var wish = ""
@@ -23,7 +23,7 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             GeometryReader { proxy in
                 ZStack {
-                    page(climbs, screen: proxy.size)
+                    page(climbs, width: proxy.size.width)
                     finish(climbs, proxy: proxy)
                 }
                 .background { Palette.Ground() }
@@ -32,10 +32,9 @@ struct HomeView: View {
             .ignoresSafeArea(.keyboard)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
-                if let goal = goals.first(where: { $0.id == id }) { GoalView(goal: goal, home: home) }
+                if let goal = goals.first(where: { $0.id == id }) { GoalView(goal: goal, goals: goals, home: home) }
             }
         }
-        .panel()
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .new(let words): NewGoalView(words: words)
@@ -46,6 +45,8 @@ struct HomeView: View {
         .sheet(isPresented: $home.isTyping) {
             SaySheet(isRefused: home.ear.state == .denied) { home.read($0) }
         }
+        // Over the sheets too, or their words have the colours of day at night.
+        .panel()
         .onAppear(perform: openDemo)
         .onChange(of: goals.map(\.id)) { old, new in
             if let id = new.last(where: { !old.contains($0) }) { home.show(id) }
@@ -68,27 +69,29 @@ struct HomeView: View {
 
     // MARK: - The page
 
-    private func page(_ climbs: [Climb], screen: CGSize) -> some View {
-        let board = climbs.board(on: now), room = CGSize(width: screen.width, height: screen.height - HomeFoot.height)
-        return ScrollViewReader { reader in
+    private func page(_ climbs: [Climb], width: CGFloat) -> some View {
+        ScrollViewReader { reader in
             ScrollView {
-                BoardList(board: board, year: climbs.year(on: now), home: home, screen: room, open: { path = [$0] }, type: type).padding(.bottom, 10)
+                BoardList(board: climbs.board(on: now), year: climbs.year(on: now), home: home, width: width, open: { path = [$0] }, type: type)
+                    .padding(.top, 4)
+                    .padding(.bottom, 14)
             }
             .scrollIndicators(.hidden)
-            .onScrollGeometryChange(for: Bool.self) {
-                $0.contentOffset.y + $0.containerSize.height - $0.contentInsets.bottom < $0.contentSize.height - 12
-            } action: { runsOn = $1 }
+            .onScrollGeometryChange(for: HomeFoot.Under.self) {
+                let left = $0.contentSize.height - 12 - ($0.visibleRect.maxY - $0.contentInsets.bottom)
+                return left > HomeFoot.room ? .foot : left > HomeFoot.room - HomeFoot.line ? .line : .nothing
+            } action: { under = $1 }
             .onChange(of: home.spot) { _, spot in
                 // A goal just made is not on the page yet.
                 Task {
-                    let waiting = goals.map(\.climb).board(on: now).waiting.first { $0.goalID == spot }
-                    withMotion(Motion.roll) { reader.scrollTo(waiting?.id ?? BoardList.top, anchor: waiting == nil ? .top : .center) }
+                    guard let group = goals.map(\.climb).board(on: now).group(of: spot) else { return }
+                    withMotion(Motion.roll) { reader.scrollTo(group.id, anchor: .center) }
                 }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { TopFade() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeFoot(home: home, isEdged: runsOn, share: { sheet = .share(nil) }, add: { sheet = .new("") })
+            HomeFoot(home: home, under: under, share: { sheet = .share(nil) }, add: { sheet = .new("") })
         }
         .accessibilityHidden(home.reached != nil)
     }
@@ -116,7 +119,7 @@ struct HomeView: View {
     @ViewBuilder private func finish(_ climbs: [Climb], proxy: GeometryProxy) -> some View {
         let goal = climbs.first { $0.id == home.reached }
         FinishView(
-            wish: goal?.title ?? "", year: (goal.map { [$0] } ?? climbs).year(on: now), unit: min(proxy.size.width, Metrics.bench) / 4.02,
+            goal: goal, year: goal.map { climbs.year(of: $0, on: now) } ?? climbs.year(on: now), now: now, unit: min(proxy.size.width, Metrics.bench) / 4.02,
             isShown: goal != nil, share: { sheet = .share(goal?.id) }, leave: { withMotion(Motion.finish) { home.reached = nil } }
         )
         .background { Palette.Ground() }

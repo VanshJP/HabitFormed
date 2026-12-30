@@ -1,53 +1,63 @@
 import SwiftUI
 
-/// Once, or one to seven times a week.
+/// Just once, or every week, and then how many times. "Once" beside "1" would
+/// be two words for the same answer.
 struct PerWeekPicker: View {
     @Binding var perWeek: Int
     var allowsOnce = true
 
+    /// How often it was, to go back to from "Just once".
+    @State private var last = 1
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Times a week")
-                .font(.face(.tiny))
-                .foregroundStyle(palette.quiet)
-                .accessibilityHidden(true)
-            if typeSize.isAccessibilitySize {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 70))], spacing: 6) { days }
-            } else {
-                HStack(spacing: 0) { days }
-            }
+        VStack(alignment: .leading, spacing: 6) {
             if allowsOnce {
-                choice(0, "Just once")
+                HStack(spacing: 4) {
+                    choice("Just once", isOn: perWeek == 0) { if perWeek > 0 { (last, perWeek) = (perWeek, 0) } }
+                    choice("Every week", isOn: perWeek > 0) { if perWeek == 0 { perWeek = last } }
+                }
+            }
+            if perWeek > 0 || !allowsOnce {
+                Text("Times a week")
+                    .font(.face(.tiny))
+                    .foregroundStyle(palette.quiet)
+                    .accessibilityHidden(true)
+                if typeSize.isAccessibilitySize {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 70))], spacing: 6) { times }
+                } else {
+                    HStack(spacing: 0) { times }
+                }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var days: some View {
+    private var times: some View {
         ForEach(1...7, id: \.self) { count in
-            choice(count, "\(count)")
+            choice("\(count)", isOn: perWeek == count) { perWeek = count }
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("\(count) a week")
         }
     }
 
-    private func choice(_ value: Int, _ words: String) -> some View {
-        let isOn = perWeek == value
-        return Button {
-            perWeek = value
+    private func choice(_ words: String, isOn: Bool, pick: @escaping () -> Void) -> some View {
+        Button {
+            pick()
             Haptics.tick()
         } label: {
             Text(words)
                 .font(.face(.body))
                 .foregroundStyle(isOn ? palette.panel : palette.ink)
-                .padding(.horizontal, value == 0 ? 16 : 0)
-                .frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
+                .fixedSize()
+                .padding(.horizontal, words.count > 1 ? 14 : 0)
+                .frame(minWidth: 38, minHeight: 38)
                 .background { Capsule().fill(isOn ? palette.ink : .clear) }
-                .frame(maxWidth: value == 0 ? nil : .infinity)
+                .frame(minHeight: Metrics.touch)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(value == 0 ? words : "\(value) a week")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

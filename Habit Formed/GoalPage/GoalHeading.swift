@@ -1,13 +1,18 @@
 import SwiftUI
 
-/// The goal's name, where it stands and its day, and when the pace and the
-/// day disagree, the two ways to settle it.
+/// The goal's name, where it stands and its day, how often it is done and what
+/// it is for. What is underlined is changed by tapping it.
 struct GoalHeading: View {
     var climb: Climb
+    /// What it took, once it is done.
+    var effort: String
     var now: Date
+    var home: HomeModel
+    @Binding var partOf: UUID?
+    /// The goals it can be for.
+    var wholes: [Climb]
     var day: () -> Void
-    var fit: () -> Void
-    var move: (Date) -> Void
+    var often: () -> Void
 
     @Environment(\.palette) private var palette
 
@@ -18,53 +23,47 @@ struct GoalHeading: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if climb.isSummited {
-                Text(climb.effort).modifier(Quiet())
+                Text(effort).modifier(Quiet())
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) { headline(",\u{00a0}"); dayButton }
-                    VStack(alignment: .leading, spacing: 0) { headline(""); dayButton }
+                    HStack(spacing: 0) { headline(",\u{00a0}"); last }
+                    VStack(alignment: .leading, spacing: 0) { headline(""); last }
                 }
             }
-            if climb.isLate(on: now) { pace }
+            if !climb.isSummited, !wholes.isEmpty { PartMenu(partOf: $partOf, wholes: wholes).foregroundStyle(palette.quiet) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func headline(_ comma: String) -> some View {
-        Text(climb.headline + comma)
-            .contentTransition(.numericText())
-            .modifier(Quiet())
-    }
-
-    private var dayButton: some View {
-        Button(action: day) {
-            Text("by \(Text(climb.summitOn.dayName).underline(pattern: .dot))")
-                .modifier(Quiet())
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Changes the day")
-    }
-
-    private var pace: some View {
-        let arrival = climb.arrival(from: now)
-        let canFit = Calendar.current.days(from: now, to: climb.summitOn) > 0 && climb.fitted(from: now) != climb.legs
-        return VStack(alignment: .leading, spacing: 0) {
-            Text("At this pace, \(arrival.dayName)")
-                .font(.face(.small))
-                .padding(.top, 10)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 22) { choices(canFit: canFit, arrival: arrival) }
-                VStack(alignment: .leading, spacing: 0) { choices(canFit: canFit, arrival: arrival) }
+    @ViewBuilder private func headline(_ comma: String) -> some View {
+        // Where a number stands is on its instrument, but a scale is read to the nearest line.
+        let words = climb.number != nil ? climb.toGo : climb.isAhead(on: now) ? climb.line(on: now) ?? "" : climb.headline
+        if let number = climb.number, let ask = [climb].board(on: now).scales.first {
+            HStack(spacing: 0) {
+                WeightNow(ask: ask, home: home) { "\(number.text(abs(number.target - $0))) to go" }
+                Text(comma)
             }
+            .modifier(Quiet())
+        } else if !words.isEmpty {
+            Text(words + comma)
+                .contentTransition(.numericText())
+                .modifier(Quiet())
         }
     }
 
-    @ViewBuilder private func choices(canFit: Bool, arrival: Date) -> some View {
-        if canFit {
-            Button(action: fit) { Text("Fit the steps in").underline() }.buttonStyle(.words)
+    /// The day it is for, or how often, for what has no last day.
+    @ViewBuilder private var last: some View {
+        if climb.legs.count == 1, let leg = climb.legs.first, leg.goesOn {
+            change(Text(leg.amount(in: nil).lowercased()).underline(pattern: .dot), hint: "Changes how often", often)
+        } else {
+            change(Text("by \(Text(climb.summitOn.dayName).underline(pattern: .dot))"), hint: "Changes the day", day)
         }
-        Button { move(arrival) } label: { Text("Move the day").underline() }.buttonStyle(.words)
+    }
+
+    private func change(_ words: Text, hint: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { words.modifier(Quiet()).contentShape(.rect) }
+            .buttonStyle(.plain)
+            .accessibilityHint(hint)
     }
 
     private struct Quiet: ViewModifier {
@@ -80,11 +79,12 @@ struct GoalHeading: View {
     }
 }
 
-extension Climb {
-    /// What it took: "62 steps, 21 weeks".
-    var effort: String {
-        let taken = steps.count
-        let weeks = max(1, weeks(through: summitedAt ?? .now).count)
-        return "\(taken) \(taken == 1 ? "step" : "steps"), \(weeks) \(weeks == 1 ? "week" : "weeks")"
+extension [Climb] {
+    /// What a goal took, with all that was for it: "62 steps, 21 weeks".
+    func effort(of goal: Climb) -> String {
+        let taken = ([goal] + parts(of: goal.id)).reduce(0) { $0 + $1.steps.count }
+        let weeks = Swift.max(1, goal.weeks(through: goal.summitedAt ?? .now).count)
+        let time = "\(weeks) \(weeks == 1 ? "week" : "weeks")"
+        return taken == 0 ? time : "\(taken) \(taken == 1 ? "step" : "steps"), \(time)"
     }
 }

@@ -65,14 +65,16 @@ struct WheelFace: View, Animatable {
             let along = (drum.turn - Double(k)) * Self.face
             guard abs(along) < 1.5 else { continue }
             let digit = ((k % drum.faces) + drum.faces) % drum.faces
-            var path = Path()
+            var path = Path(), mark = Path()
             bench.print(.of("\(digit)"), em: em, on: .drum, along: along, across: drums.centre(i), into: &path)
             // No comma with nothing before it.
             if !drum.mark.isEmpty, i > 0, !drums.isBlank(Int(drums.drums[i - 1].turn.rounded()), on: i - 1) {
-                bench.print(.of(drum.mark), em: em, on: .drum, along: along, across: drums.centre(i) - drums.pitch / 2 + 0.085 * em, into: &path)
+                bench.print(.of(drum.mark), em: em, on: .drum, along: along, across: drums.centre(i) - drums.pitch / 2 + 0.085 * em, into: &mark)
             }
             let isYours = drum.plain.map { !$0.contains(Double(k)) } ?? false, share = isYours ? min(max((0.7 - abs(along)) / 0.4, 0), 1) : 0
-            context.fill(path, with: .color(ink.mix(with: Enamel.yours, by: share).opacity(1 - 0.5 * min(max((abs(along) - 0.3) / 0.6, 0), 1))))
+            let faint = 1 - 0.5 * min(max((abs(along) - 0.3) / 0.6, 0), 1)
+            context.fill(path, with: .color(ink.mix(with: Enamel.yours, by: share).opacity(faint)))
+            context.fill(mark, with: .color(ink.opacity(faint)))
         }
     }
 }

@@ -106,6 +106,14 @@ nonisolated struct HeardParser: Sendable {
         }
     }
 
+    /// "Ran and lifted the other day": a day it cannot place, said last with no
+    /// other named, is the day of all of it.
+    func isAdrift(_ text: String) -> Bool {
+        let clauses = Clause.split(text).joined().map(Clause.init)
+        guard let last = clauses.last, HeardDay.isUnsure(last.whole) else { return false }
+        return clauses.allSatisfy { HeardDay.find(in: $0.whole, today: today, calendar: matcher.calendar) == nil }
+    }
+
     /// The same thing said twice is one thing, unless it was "again". A later
     /// number for a goal replaces the earlier one.
     private func merge(_ new: [Heard.Entry], into entries: inout [Heard.Entry]) {
@@ -122,6 +130,9 @@ nonisolated struct HeardParser: Sendable {
                 let again = entry.words.lowercased().contains("again") || entry.words.lowercased().contains("another")
                 let total = amount == nil && extra == nil ? nil : (amount ?? 0) + (extra ?? 0)
                 entries[i].what = .step(legID: leg, count: again ? count + more : max(count, more), amount: total)
+                entries[i].words += ", " + entry.words
+            } else if let one = entries[i].change, let more = entry.change, let goal = matcher.profile(entry.goalID)?.climb {
+                (entries[i].what, entries[i].change) = (.reading(max(0, goal.numberNow + one + more)), one + more)
                 entries[i].words += ", " + entry.words
             } else {
                 entries[i] = entry

@@ -3,9 +3,9 @@ import Foundation
 /// What the instrument in front of you shows.
 nonisolated struct Dial: Equatable, Sendable {
     enum Way: Equatable, Sendable {
-        /// Counts down: what is left.
+        /// Counts down: the days until something, or what is still owed.
         case left
-        /// Counts up, and is never reset: days without.
+        /// Counts up: what has been done.
         case done
         /// Goes either way: where a number stands.
         case level
@@ -17,11 +17,11 @@ nonisolated struct Dial: Equatable, Sendable {
     /// What one notch changes.
     var notch: Double
     var way: Way
-    /// The few words after the number: "books left".
+    /// The few words after the number: "of 24 books".
     var words: String
     /// The value written out: "3,800", "21.4", "31:20". Empty for `.once`.
     var text: String
-    /// For a plain list row: "14 left", "182.0 lb", "12 days".
+    /// For a plain list row: "1 of 3 this week", "182.0 lb", "12 days".
     var short: String
     /// The unit by itself, for a number given by hand: "users".
     var plain = ""
@@ -31,17 +31,35 @@ nonisolated struct Dial: Equatable, Sendable {
     var isTime = false
     /// Read off a scale: weight, body fat.
     var isWeighed = false
+    /// How many there are to do, for what counts up to it.
+    var all: Double?
+    /// They are this week's, and more than that can be done.
+    var isByWeek = false
     /// What it stood at before today. Only what today can change has one.
     var morning: Double?
     /// The days of this week, for a step of every day.
     var week: WeekKeys?
+
+    /// How many more notches bring it to all there is to do.
+    var room: Int? {
+        guard way == .done, !isByWeek, let all, value < all else { return nil }
+        return Int(((all - value) / notch - 0.000_1).rounded(.up))
+    }
 
     static func once(isDone: Bool) -> Dial {
         let words = isDone ? "done" : "to do"
         return Dial(value: isDone ? 1 : 0, notch: 1, way: .once, words: words, text: "", short: words)
     }
 
-    /// "9 left", "$3,800 left".
+    /// "1 of 3 this week", "9 of 24 books", "$1,200 of $5,000". Past what was
+    /// meant it only says how many.
+    static func done(_ value: Double, of all: Double, _ words: String, whole: String? = nil, notch: Double = 1, money: String = "") -> Dial {
+        let text = value.formatted(.number.precision(.fractionLength(0...1)))
+        let words = value > all ? words : "of \(whole ?? "\(all.formatted()) \(words)")"
+        return Dial(value: max(value, 0), notch: notch, way: .done, words: words, text: text, short: "\(money)\(text) \(words)", all: all)
+    }
+
+    /// "$3,800 left".
     static func left(_ value: Double, notch: Double = 1, _ words: String, money: String = "") -> Dial {
         let value = max(value, 0)
         let text = value.formatted(.number.precision(.fractionLength(0...1)))

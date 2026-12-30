@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Seven keys in a row, one a day. A day that is done is down, today's stands
-/// highest, and the rest are in between.
+/// Seven keys in a row, one a day. A day that is done is down with its lamp lit,
+/// in orange only when it is today's. Today's stands highest. A day with nothing
+/// looks like a day still to come.
 struct WeekFace: View, Animatable {
     /// 0 not yet, 1 done.
     var presses: Turns
@@ -42,6 +43,21 @@ struct WeekFace: View, Animatable {
         .accessibilityHidden(true)
     }
 
+    /// The lamp of the wide key, small: a rim, the glass, and the light on it.
+    private func lamp(at middle: CGPoint, lit: Double, isToday: Bool, in context: GraphicsContext) {
+        func circle(_ size: Double, up: Double = 0) -> Path {
+            Path(ellipseIn: CGRect(x: middle.x - size * unit / 2, y: middle.y - (size / 2 + up) * unit, width: size * unit, height: size * unit))
+        }
+        let glass = Color(white: scheme == .dark ? 0.16 : 0.68).mix(with: isToday ? Enamel.yours : Color(white: scheme == .dark ? 0.86 : 0.3), by: lit)
+        if isToday, lit > 0 {
+            context.fill(circle(0.4), with: .radialGradient(Gradient(colors: [Enamel.yours.opacity(0.4 * lit), Enamel.yours.opacity(0)]),
+                                                          center: middle, startRadius: 0, endRadius: 0.2 * unit))
+        }
+        context.fill(circle(0.142), with: .color(.black.opacity(scheme == .dark ? 0.55 : 0.34)))
+        context.fill(circle(0.112), with: .color(glass))
+        context.fill(circle(0.07, up: 0.014), with: .color(.white.opacity(scheme == .dark ? 0.1 : 0.2)))
+    }
+
     private func across(_ i: Int) -> Double { Double(i - 3) * Self.pitch }
 
     private func draw(_ i: Int, press: Double, on bench: Bench, in context: GraphicsContext) {
@@ -59,7 +75,8 @@ struct WeekFace: View, Animatable {
                 bench.well("week-\(name)", across: moved, in: well)
                 layer.clip(to: Path(bench.rect(across(i), 0, Self.pitch, 1.2)))
                 bench.part("week-\(name)", across: moved, in: layer) {
-                    $0.fill(Path(bench.frame()), with: .color(Enamel.pressed(press, scheme)))
+                    $0.fill(Path(bench.frame()), with: .color(Enamel.plain(scheme).body))
+                    lamp(at: bench(CGPoint(x: across(i), y: isUp ? 0.31 : 0.27)), lit: press, isToday: i == today, in: $0)
                 }
             }
         }

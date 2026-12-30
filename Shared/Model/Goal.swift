@@ -13,7 +13,11 @@ final class Goal {
     /// The `DayKey`s of the day it starts and the day it is for.
     private var startsKey: Int = 0
     private var summitKey: Int = 0
+    /// Nobody said a day, so `summitOn` is only the end of the year.
+    var isUndated: Bool = false
     var summitedAt: Date?
+    /// The goal it is for, when it was made for another.
+    var partOf: UUID?
     /// Its place in the range.
     var place: Int = 0
     /// The shape of its mountain, and its rock.
@@ -43,15 +47,15 @@ final class Goal {
 
     var summitOn: Date {
         get { DayKey.date(summitKey) }
-        set { summitKey = DayKey.key(newValue) }
+        set { (summitKey, isUndated) = (DayKey.key(newValue), false) }
     }
 
     var trail: [Leg] { (legs ?? []).sorted { $0.order < $1.order } }
 
     var climb: Climb {
         Climb(
-            id: id, title: title, name: name, startsOn: startsOn, summitOn: summitOn, summitedAt: summitedAt,
-            place: place, seed: seed, tone: tone,
+            id: id, title: title, name: name, startsOn: startsOn, summitOn: summitOn, isUndated: isUndated, summitedAt: summitedAt,
+            partOf: partOf, place: place, seed: seed, tone: tone,
             number: hasNumber ? .init(unit: unit, start: numberStart, target: numberTarget) : nil,
             legs: trail.map(\.value),
             steps: (steps ?? []).map { .init(legID: $0.legID, day: $0.day, at: $0.at, adds: $0.adds) }.sorted { $0.at < $1.at },
@@ -105,7 +109,7 @@ extension Goal {
     func settle() {
         var climb = climb
         climb.summitedAt = nil
-        let isDone = !climb.legs.isEmpty && climb.currentLeg == nil
+        let isDone = climb.isReached
         if isDone, summitedAt == nil { summitedAt = .now }
         if !isDone { summitedAt = nil }
     }

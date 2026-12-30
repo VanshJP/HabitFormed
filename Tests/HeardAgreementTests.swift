@@ -25,6 +25,15 @@ struct HeardAgreementTests {
         #expect(Self.read("finished a book, ran this morning and weighed 178", model) == ["books+1 half weight=178", "-"])
     }
 
+    /// The day at the end is the day of all of it, so none of it is today's.
+    @Test func aDayNotUnderstoodIsOfTheWholeSentence() {
+        let model = [Self.item(0, HeardFixtures.half), Self.item(1, HeardFixtures.books)]
+        #expect(Self.read("went for a run and finished a book the other day", model) == ["-", "books+1 half"])
+        #expect(Self.read("went for a run and finished a book", model) == ["books+1 half", "-"])
+        // One with a day of its own is sure of it.
+        #expect(Self.read("went for a run today and finished a book the other day", model) == ["half", "books+1"])
+    }
+
     @Test func whatOneSaysIsAsked() {
         #expect(Self.read("ran this morning", []) == ["-", "half"])
         #expect(Self.read("laced up for a loop", [Self.item(0, HeardFixtures.half)]) == ["-", "half"])
@@ -86,5 +95,18 @@ struct HeardAgreementTests {
         #expect(Self.read("ran this morning", nil) == ["half", "-"])
         #expect(Self.read("skipped the walk but ran", nil) == ["-", "half"])
         #expect(Self.read("ran and fed the cat", nil) == ["-", "half"])
+    }
+
+    /// A number with no steps is moved by what was said, and the model may take
+    /// it for something else.
+    @Test func aNumberWithNoStepsIsMovedOrAsked() {
+        func read(_ said: String, _ amount: ModelItem.Amount) -> [String] {
+            let climbs = HeardFixtures.plain, parser = HeardParser(climbs, date: HeardFixtures.today, calendar: HeardFixtures.calendar)
+            let heard = Agreement.of(parser.read(said), [Self.item(0, climbs[2], .did, amount)], parser, said)
+            return [heard.entries, heard.guesses].map { HeardFixtures.render(Heard(entries: $0), climbs) }
+        }
+        #expect(read("saved $200", .added) == ["savings=1400", "-"])
+        #expect(read("saved $200", .total) == ["-", "savings=200"])
+        #expect(read("raided savings for 200", .taken) == ["-", "savings=1000"])
     }
 }

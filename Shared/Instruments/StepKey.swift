@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// A wide key with a step's name on it. Pressed, it goes down and stays, its
-/// words go quiet and its lamp lights: what is left to do is what stands up.
+/// words go quiet and its lamp lights: what is left to do is what stands up. It
+/// catches like the key of a tape deck: under a finger it goes in a little past
+/// where it stays, and a second push lets it out.
 ///
 /// The others are drawn at one shape and any size. This one is always as thick
 /// and its lamp as large, and grows between its corners with its words.
@@ -9,17 +11,20 @@ struct StepKey: View, Animatable {
     var words: String
     /// The goal it is for.
     var detail: String?
-    /// 0 standing up, 1 down.
+    /// 0 standing up, 1 down and caught, `deep` under a finger.
     var press: Double
     var lamp: Double
-    /// One that can wait stands lower.
-    var isResting = false
+    /// Its goal's name stands over it, and is larger.
+    var isPart = false
     /// At least this tall. With room to spare, its words go under the lamp.
     var tall = Self.height
 
     @Environment(\.palette) private var palette
 
     static let height: CGFloat = 72
+    /// As far in as it goes.
+    static let deep = 1.31
+    private static let baked = KeyFace.baked + [("deep", deep)]
 
     var animatableData: AnimatablePair<Double, Double> {
         get { .init(press, lamp) }
@@ -27,21 +32,25 @@ struct StepKey: View, Animatable {
     }
 
     var body: some View {
-        let press = min(max(press, 0), 1), at = isResting ? 0.52 + 0.48 * press : press, isTall = tall > 1.6 * Self.height
+        let press = min(max(press, 0), Self.deep), isTall = tall > 1.6 * Self.height
         VStack(alignment: .leading, spacing: 1) {
-            Text(words).font(.face(.step)).foregroundStyle(palette.ink.mix(with: palette.quiet, by: min(max(lamp, 0), 1)))
-            if let detail { Text(detail).font(.face(.small)).foregroundStyle(palette.quiet) }
+            Text(words).font(.face(isPart ? .part : .step)).foregroundStyle(palette.ink.mix(with: palette.quiet, by: min(max(lamp, 0), 1)))
+            if let detail { Text(detail).font(.face(.small)).monospacedDigit().foregroundStyle(palette.quiet).contentTransition(.numericText()) }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: !isTall)
         .padding(isTall ? .init(top: 50, leading: 16, bottom: 16, trailing: 14) : .init(top: 11, leading: 20, bottom: 11, trailing: 60))
         .frame(maxWidth: .infinity, minHeight: tall, alignment: isTall ? .bottomLeading : .leading)
         // Seen from below, what is nearer stands a little higher.
-        .offset(y: 6.2 * at - 5)
+        .offset(y: 6.2 * press - 5)
         .background {
             ZStack {
-                ForEach(KeyFace.between(at), id: \.0) { name, share in
-                    KeyCast(state: name, lamp: min(max(lamp, 0), 1)).opacity(share)
+                ForEach(KeyFace.between(press, of: Self.baked), id: \.0) { name, share in
+                    KeyCast(state: name, lamp: min(max(lamp, 0), 1))
+                        // Faded as one, or the dark of the well shows through it on the way.
+                        .compositingGroup()
+                        .opacity(share)
+                        .transition(.identity)
                 }
             }
         }
@@ -60,7 +69,8 @@ private struct KeyCast: View {
     /// The lamp's middle from the top and the end of the opening.
     private static let lamp = CGPoint(x: 34, y: 36)
     /// Where the lamp is seen, as far as the key stands out.
-    private static let seen = ["up": CGSize(width: 2, height: -5.7), "rest": CGSize(width: 0.6, height: -1.6), "down": CGSize(width: -0.8, height: 2.2)]
+    private static let seen = ["up": CGSize(width: 2, height: -5.7), "rest": CGSize(width: 0.6, height: -1.6), "down": CGSize(width: -0.8, height: 2.2),
+                               "deep": CGSize(width: -1.6, height: 4.5)]
 
     var body: some View {
         ZStack {

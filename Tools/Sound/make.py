@@ -24,8 +24,8 @@ def press():
     """A key bottoming out."""
     n = int(.14 * SR); return .6 * tone(n, 150, .022) + .34 * noise(n, 400, 3200) * decay(n, .0005, .007) + .2 * tone(n, 620, .009)
 def graze():
-    """The finest line passing the needle."""
-    n = int(.03 * SR); return .5 * tone(n, 3100, .003) + .2 * noise(n, 2500, 9000) * decay(n, .0003, .002)
+    """The scale dropping into its next line: stiff, low and over at once, like the collar of a good grinder."""
+    n = int(.03 * SR); return .55 * tone(n, 720, .005) + .3 * noise(n, 900, 4200) * decay(n, .0003, .003) + .15 * tone(n, 1650, .003)
 def lift():
     """A key let up by its spring: the press again, smaller and higher."""
     n = int(.10 * SR); return .45 * tone(n, 262, .014) + .3 * noise(n, 900, 5200) * decay(n, .0004, .005) + .2 * tone(n, 990, .007)
@@ -37,7 +37,7 @@ def done():
     return y
 
 
-for make, loud in ((tick, .16), (land, .4), (press, .38), (done, .32), (graze, .05), (lift, .2)):
+for make, loud in ((tick, .16), (land, .4), (press, .38), (done, .32), (graze, .11), (lift, .2)):
     y = make(); y = y / np.abs(y).max() * loud
     with tempfile.NamedTemporaryFile(suffix=".wav") as file:
         w = wave.open(file.name, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype("<i2").tobytes()); w.close()

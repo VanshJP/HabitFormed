@@ -13,9 +13,4 @@ nonisolated enum Season {
         let due = climbs.filter { !$0.isSummited }.map { calendar.component(.year, from: $0.summitOn) }.min()
         return max(due ?? upcoming(from: date, calendar: calendar), calendar.component(.year, from: date))
     }
-
-    /// The next first of a month: a clean place to start.
-    static func nextFirst(after date: Date, calendar: Calendar = .current) -> Date {
-        calendar.dateInterval(of: .month, for: date)?.end ?? date
-    }
 }

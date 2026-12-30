@@ -142,9 +142,9 @@ private func read(_ drums: Drums) -> String {
         #expect(card(users).step == nil)
         #expect(card(guide).dial?.way == .once)
         #expect(card(guide).step == "Book a guide")
-        // "Run a half marathon, 12 more times" is not what is left.
+        // "Run a half marathon, 0 of 12 times" is not what was done.
         let run = goal([.init(title: "Run 2 miles", times: 12, perWeek: 3)], title: "Run a half marathon")
-        #expect(card(run).step == "Run 2 miles" && card(run).dial?.caption == "more times")
+        #expect(card(run).step == "Run 2 miles" && card(run).dial?.caption == "of 12 times")
     }
 
     @Test func weightIsAScaleAndUsersAreAWheel() {
@@ -160,17 +160,17 @@ private func read(_ drums: Drums) -> String {
         #expect(read(drums) == "40")
     }
 
-    @Test func booksCountDown() {
+    @Test func booksCountUp() {
         let leg = Climb.Leg(title: "Finish a book", times: 15, perWeek: 1, gate: 15, adds: 1, everyDays: 24)
         var books = goal([leg], number: .init(unit: "books", start: 0, target: 15), now: 0)
         guard case .wheel(let before) = instrument(books) else { return #expect(Bool(false), "not a wheel") }
-        #expect(read(before) == "15" && !before.drums[1].isYours)
+        #expect(read(before) == "0" && !before.drums[0].isYours)
         books.steps = [.init(legID: leg.id, day: january(5), at: january(5), adds: 1)]
         guard case .wheel(let after) = instrument(books) else { return #expect(Bool(false), "not a wheel") }
-        #expect(read(after) == "14" && after.drums.map(\.isYours) == [false, true])
+        #expect(read(after) == "1" && after.drums.map(\.isYours) == [true])
         // The next day it is only a number again.
         guard case .wheel(let next) = instrument(books, on: 6) else { return #expect(Bool(false), "not a wheel") }
-        #expect(read(next) == "14" && !next.drums[1].isYours)
+        #expect(read(next) == "1" && !next.drums[0].isYours)
     }
 }
 
@@ -193,5 +193,53 @@ private func read(_ drums: Drums) -> String {
         let next = calendar.date(byAdding: .day, value: 366, to: january(1))!
         let year = [run].year(on: next, calendar: calendar)
         #expect(year.today == 1 && year.total == 0)
+    }
+
+    /// Stiff to start, geared down, sat in each line, and never the wrong way.
+    @MainActor @Test func theScaleIsStiff() {
+        let unit: CGFloat = 99
+        #expect(ScaleTouch.lines(slid: 5, unit: unit) == 0 && ScaleTouch.lines(slid: -5, unit: unit) == 0)
+        #expect(ScaleTouch.lines(slid: -80, unit: unit) > 0 && ScaleTouch.lines(slid: 80, unit: unit) < 0)
+        var last = 0.0
+        for slid in stride(from: 0.0, through: 300, by: 1) {
+            let lines = ScaleTouch.lines(slid: -slid, unit: unit)
+            #expect(lines >= last)
+            last = lines
+        }
+        // Less of it goes by than the finger went.
+        #expect(last < 300 / unit / ScaleFace.whole / Tape.line)
+        // Slow to leave a line, and then it falls into the next.
+        func at(_ way: Double) -> Double {
+            ScaleTouch.lines(slid: -6 - unit * ScaleFace.whole * Tape.line * way / 0.7, unit: unit)
+        }
+        #expect(at(0.25) < 0.12 && abs(at(0.5) - 0.5) < 0.001 && at(0.75) > 0.88 && abs(at(1) - 1) < 0.001)
+    }
+
+    /// It stays under the thumb however far that goes. A flick is one more, and
+    /// never runs on.
+    @Test func aDrumLandsWhereItIsLeft() {
+        func land(_ height: CGFloat, _ speed: CGFloat = 0) -> Int { Spin.landing(height, speed: speed, unit: 100) }
+        #expect([-40, -60, -100, -260, -410].map { land($0) } == [0, 1, 1, 3, 4])
+        #expect([40, 60, 300].map { land($0) } == [0, -1, -3])
+        #expect(land(-20, -900) == 1 && land(20, 900) == -1)
+        #expect(land(-200, -9_000) == 2 && land(-3, 0) == 0 && land(-30, -200) == 1)
+    }
+
+    /// Part way under a thumb, a nine carries the drum before it over with it.
+    @Test func drumsGoRoundTogether() {
+        let half = Drums(9).toward(Drums(10), 0.5)
+        #expect(half.turns == [0.5, 9.5])
+        #expect(read(Drums(9).toward(Drums(10), 1)) == "10")
+        // A hundred at a time turns one drum, and not the two after it.
+        let money = Drums(1_200, step: 100).toward(Drums(1_300, step: 100), 0.5)
+        #expect(zip(money.turns, Drums(1_200, step: 100).turns).map { $0 - $1 } == [0, 0.5, 0, 0])
+    }
+
+    /// A drum is turned by itself, and rests in each digit.
+    @MainActor @Test func aDrumRestsInItsDigits() {
+        for whole in -3...3 { #expect(abs(Spin.seated(Double(whole)) - Double(whole)) < 0.001) }
+        #expect(Spin.seated(0.25) < 0.2 && Spin.seated(0.75) > 0.8)
+        let dial = Dial(value: 3_420, notch: 1, way: .level, words: "", text: "", short: "")
+        #expect((0..<5).map { Drums(dial, least: 5).worth(of: $0, on: dial) } == [10_000, 1_000, 100, 10, 1])
     }
 }

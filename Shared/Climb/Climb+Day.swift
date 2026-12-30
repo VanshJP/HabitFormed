@@ -10,9 +10,20 @@ nonisolated extension Climb {
         case done(Leg)
         /// Nothing until this day.
         case rests(until: Date)
-        /// Only the summit is left, and it has a day.
+        /// Only the thing itself is left, and it has a day.
         case waits(for: Date)
+        /// Only its number is left to give.
+        case measured
         case summited
+    }
+
+    /// How many days before its own a goal done once can be pressed.
+    static var near: Int { 7 }
+
+    /// Done once, for nothing else, and its day is a way off. With no day, or for
+    /// another goal, it can be done on any.
+    func isAhead(on day: Date, calendar: Calendar = .current) -> Bool {
+        partOf == nil && !isUndated && legs.count == 1 && legs[0].isOnce && !isSummited && calendar.days(from: calendar.startOfDay(for: day), to: summitOn) > Self.near
     }
 
     func hasStarted(on day: Date, calendar: Calendar = .current) -> Bool {
@@ -26,23 +37,20 @@ nonisolated extension Climb {
         if let taken = steps.last(where: { step in
             step.day == today && reached.contains { $0.id == step.legID && !isOnlyTheNumber($0) }
         }), let leg = reached.first(where: { $0.id == taken.legID }) { return .done(leg) }
-        guard let leg = currentLeg else { return .summited }
+        guard let leg = currentLeg else { return isOnlyNumber && !isSummited ? .measured : .summited }
         guard hasStarted(on: today, calendar: calendar) else { return .asleep(until: startsOn) }
-        if leg.isOnce {
-            return isSummitLeg(leg) && today < calendar.startOfDay(for: summitOn) ? .waits(for: summitOn) : .asks(leg)
+        if leg.isOnce, today < calendar.startOfDay(for: summitOn) {
+            if isSummitLeg(leg) { return .waits(for: summitOn) }
+            // All there is to the goal. One press would finish it, so there is
+            // nothing to press until its day is near.
+            if legs.count == 1 { return isAhead(on: today, calendar: calendar) ? .waits(for: summitOn) : .rests(until: summitOn) }
         }
+        if leg.isOnce { return .asks(leg) }
         if leg.isSlow { return slow(leg, on: today, calendar: calendar) }
         guard leg.perWeek < 7, let week = calendar.dateInterval(of: .weekOfYear, for: today) else { return .asks(leg) }
 
-        let (left, days) = left(of: leg, in: week, before: today)
-        if left <= 0 { return .rests(until: week.end) }
-
-        let gap = [7, 4, 3, 2][safe: leg.perWeek] ?? 1
-        if left < calendar.days(from: today, to: week.end), let last = days.max(),
-           calendar.days(from: last, to: today) < gap, let next = calendar.date(byAdding: .day, value: gap, to: last) {
-            return .rests(until: next)
-        }
-        return .asks(leg)
+        // Three a week is any three days: which ones is not ours to say.
+        return left(of: leg, in: week, before: today) > 0 ? .asks(leg) : .rests(until: week.end)
     }
 
     /// A slow leg falls due a round at a time, counted from when it was
@@ -62,13 +70,11 @@ nonisolated extension Climb {
         return waited % 7 < 3 ? .asks(leg) : .rests(until: after(7 - waited % 7, today))
     }
 
-    /// How many of the week's times are left, and the days already taken.
-    /// Counted over the whole goal, so a new leg mid-week does not start the
-    /// week again.
-    private func left(of leg: Leg, in week: DateInterval, before today: Date) -> (left: Int, days: [Date]) {
+    /// How many of the week's times are left. Counted over the whole goal, so a
+    /// new leg mid-week does not start the week again.
+    private func left(of leg: Leg, in week: DateInterval, before today: Date) -> Int {
         let paced = Set(legs.filter { !$0.isOnce }.map(\.id))
-        let days = steps.filter { paced.contains($0.legID) && $0.day < today }.map(\.day)
-        return (leg.perWeek - days.filter { $0 >= week.start }.count, days)
+        return leg.perWeek - steps.count { paced.contains($0.legID) && $0.day >= week.start && $0.day < today }
     }
 
     /// How many days a leg could be put off and still make its week. Steps of
@@ -76,7 +82,7 @@ nonisolated extension Climb {
     func slack(of leg: Leg, on date: Date, calendar: Calendar = .current) -> Int {
         let today = calendar.startOfDay(for: date)
         guard !leg.isOnce, !leg.isSlow, let week = calendar.dateInterval(of: .weekOfYear, for: today) else { return isSummitLeg(leg) ? 0 : 2 }
-        return max(0, calendar.days(from: today, to: week.end) - left(of: leg, in: week, before: today).left)
+        return max(0, calendar.days(from: today, to: week.end) - left(of: leg, in: week, before: today))
     }
 
     /// Days since a step was last taken, not counting the day itself. A goal
@@ -101,6 +107,20 @@ nonisolated extension Climb {
         let inWeek = steps.filter { $0.day >= week.start && $0.day < week.end }
         let paces = inWeek.compactMap { step in legs.first { $0.id == step.legID }?.perWeek }
         return (inWeek.count, max(paces.max() ?? 0, 1))
+    }
+
+    /// "1 of 2 this week": how a goal that is only one key stands.
+    func line(on date: Date, calendar: Calendar = .current) -> String? {
+        guard legs.count == 1, let leg = legs.first, !isSummited else { return nil }
+        if let number, leg.adds > 0 { return "\(number.text(numberNow, unit: number.isMoney)) of \(number.text(number.target, unit: number.isMoney))" }
+        guard number == nil else { return nil }
+        if leg.isOnce {
+            let days = calendar.days(from: date, to: summitOn)
+            return partOf != nil || isUndated || days <= 0 ? nil : "\(days) \(days == 1 ? "day" : "days") to go"
+        }
+        guard leg.goesOn else { return "\(done(leg)) of \(leg.times)" }
+        let done = week(of: date, calendar: calendar).done
+        return done > leg.perWeek ? "\(done) this week" : "\(done) of \(leg.perWeek) this week"
     }
 
     struct Week: Identifiable, Equatable, Sendable {

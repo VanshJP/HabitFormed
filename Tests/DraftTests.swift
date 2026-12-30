@@ -2,115 +2,104 @@ import Foundation
 import Testing
 @testable import Habit_Formed
 
+/// A new goal as it is typed, and what is picked over the words.
 @MainActor @Suite struct DraftTests {
-    private func draft(_ text: String) -> GoalDraft {
+    private func draft(_ text: String, among wholes: [Climb] = []) -> GoalDraft {
         let draft = GoalDraft()
         draft.text = text
-        draft.think()
+        draft.look(among: wholes)
         return draft
     }
 
-    private var later: Date { Calendar.current.date(byAdding: .day, value: 12, to: .now)! }
+    private var later: Date { Calendar.current.date(byAdding: .month, value: 5, to: Calendar.current.startOfDay(for: .now))! }
 
-    @Test func aCorrectedPlanIsStartedAsItIs() throws {
-        let draft = draft("run a half marathon")
-        let legs = try #require(draft.plan?.legs)
-        draft.remove(legs[1])
-        var first = legs[2]
-        first.title = "Run around the lake"
-        draft.change(first)
-        let begun = try #require(draft.plan(from: later))
-        #expect(begun.legs.count == legs.count - 1)
-        #expect(begun.legs[1].title == "Run around the lake")
-        draft.move(to: Calendar.current.date(byAdding: .month, value: 5, to: .now)!)
-        #expect(draft.plan?.legs.count == legs.count - 1)
+    private func number(_ title: String, _ unit: String, _ start: Double, _ target: Double) -> Climb {
+        Climb(title: title, name: title, startsOn: .now, summitOn: later, number: .init(unit: unit, start: start, target: target), legs: [])
     }
 
-    @Test func aStartIsAskedForOnlyWhenItCannotBeGuessed() throws {
-        #expect(!draft("read 24 books").needsStart)
-        let draft = draft("get to 170 lb")
-        #expect(draft.needsStart)
-        draft.begin(at: 182)
-        #expect(!draft.needsStart)
-        #expect(draft.plan?.number?.start == 182)
-        #expect(draft.plan?.legs.compactMap(\.gate) == [179, 176, 173, 170])
-        draft.askStart()
-        #expect(draft.needsStart)
-        draft.begin(at: 178)
-        #expect(draft.plan?.legs.compactMap(\.gate).first == 176)
+    @Test func nothingIsMadeOfALetter() { #expect(draft("Ru").plan == nil && draft("").plan == nil) }
+
+    @Test func whatIsPickedStaysAsTheWordsGoOn() {
+        let draft = draft("Learn Spanish")
+        draft.pick(perWeek: 4)
+        #expect(draft.step?.perWeek == 4)
+        draft.text = "Learn Spanish and French"
+        draft.look()
+        #expect(draft.step?.perWeek == 4 && draft.step?.title == "Learn Spanish and French")
+        // Said in words, it is what the words say.
+        draft.text = "Learn Spanish twice a week"
+        draft.look()
+        #expect(draft.step?.perWeek == 2 && draft.step?.title == "Learn Spanish")
     }
 
-    /// "Lose weight" says no number, so one is offered. The steps on the way
-    /// spread out again when it is changed, and keep it whatever else is.
-    @Test func anotherTargetMovesEveryCamp() throws {
-        let draft = draft("lose weight")
-        draft.begin(at: 190)
-        #expect(draft.plan?.number?.target == 181)
-        draft.aim(at: 170)
-        #expect(draft.plan?.number?.target == 170)
-        #expect(draft.plan?.legs.compactMap(\.gate) == [186, 181, 174, 170])
-        draft.move(to: later.addingTimeInterval(200 * 86_400))
-        draft.askStart()
-        draft.begin(at: 186)
-        #expect(draft.plan?.number == .init(unit: "lb", start: 186, target: 170))
-        #expect(draft.plan?.legs.last?.gate == 170)
-        draft.aim(at: 184)
-        let near = draft.plan?.legs.compactMap(\.gate) ?? []
-        #expect(near.last == 184 && near.allSatisfy { $0 < 186 } && Set(near).count == near.count)
+    /// Other words are another goal, with nothing left on it from the last.
+    @Test func aPickIsNotKeptForAnotherGoal() {
+        let draft = draft("Learn Spanish")
+        draft.pick(perWeek: 4)
+        draft.text = "Get 10,000 users on my app"
+        draft.look()
+        #expect(draft.step == nil && draft.plan?.number?.target == 10_000)
+        draft.pick(day: later)
+        draft.text = "Meditate every day"
+        draft.look()
+        #expect(draft.step?.goesOn == true)
+        draft.text = "Learn Spanish"
+        draft.look()
+        draft.pick(perWeek: 4)
+        draft.text = ""
+        draft.look()
+        draft.text = "Learn French"
+        draft.look()
+        #expect(draft.step?.perWeek != 4)
     }
 
-    @Test func takingOffTheLastCampKeepsTheGoal() throws {
-        let draft = draft("get to 170 lb")
-        draft.begin(at: 182)
-        draft.remove(try #require(draft.plan?.legs.last))
-        #expect(draft.plan?.legs.last?.gate == 170)
+    @Test func aDayPickedIsItsDay() {
+        let draft = draft("Get 10,000 users on my app")
+        draft.pick(day: later)
+        #expect(draft.plan?.summitOn == later && draft.plan(at: 0)?.plan.summitOn == later)
     }
 
-    @Test func goingBackKeepsTheWords() {
-        let draft = draft("save $5,000")
-        #expect(draft.plan != nil)
-        draft.rethink()
-        #expect(draft.plan == nil)
-        #expect(draft.text == "save $5,000")
+    /// Users begin at none, and where they are now is the first number given.
+    @Test func usersHaveComeThisFar() throws {
+        let draft = draft("Get 10,000 users on my app"), begun = try #require(draft.plan(at: 340)), none = try #require(draft.plan(at: 0))
+        #expect(begun.plan.number == .init(unit: "users", start: 0, target: 10_000) && begun.reading == 340)
+        #expect(none.reading == nil && begun.plan.legs.isEmpty)
     }
 
-    @Test func correctingTheStartKeepsCorrections() throws {
-        let draft = draft("get my app to 10,000 users")
-        var leg = try #require(draft.plan?.legs.first { $0.gate != nil })
-        leg.title = "Email five people"
-        draft.change(leg)
-        let count = draft.plan?.legs.count
-        draft.askStart()
-        draft.begin(at: 50)
-        let plan = try #require(draft.plan)
-        #expect(plan.number?.start == 50)
-        #expect(plan.legs.count == count)
-        #expect(plan.legs.contains { $0.title == "Email five people" })
-        #expect(plan.legs.last?.gate == 10_000)
-        #expect(draft.isCorrected)
+    /// A loss is counted from where you are, so that is where it starts.
+    @Test func aLossStartsWhereYouAre() throws {
+        let begun = try #require(draft("Lose 20 pounds").plan(at: 192))
+        #expect(begun.plan.number == .init(unit: "lb", start: 192, target: 172) && begun.reading == nil && begun.plan.legs.isEmpty)
     }
 
-    @Test func movingTheDayOfACorrectedPlanDropsNothing() throws {
-        let draft = draft("run a half marathon")
-        for title in ["Stretch", "Swim", "Lift"] { draft.change(.init(title: title, times: 8, perWeek: 2)) }
-        let titles = try #require(draft.plan?.legs.map(\.title))
-        #expect(titles.last == "Run the half marathon")
-        for days in [10, 60, 300] {
-            draft.move(to: Calendar.current.date(byAdding: .day, value: days, to: .now)!)
-            #expect(draft.plan?.legs.map(\.title) == titles)
-            #expect(draft.plan?.legs.allSatisfy { $0.times >= 1 } == true)
-        }
+    /// What is shown as it is typed is the number that was typed.
+    @Test(arguments: [("Lose 20 pounds", 20.0), ("Weigh 170 lb", 170), ("Get 10,000 users on my app", 10_000), ("Gain 10 lbs", 10), ("15% body fat", 15), ("Save $5,000", 5_000)])
+    func theNumberShownIsTheirs(_ text: String, _ shown: Double) { #expect(draft(text).aim == shown) }
+
+    @Test func aSupposedNumberIsNotShown() { #expect(draft("lose weight").aim == nil && draft("Lift twice a week").aim == nil) }
+
+    // MARK: - For another goal
+
+    @Test func theGoalItIsForIsRead() {
+        let weight = number("Lose 20 pounds", "lb", 192, 172), users = number("Get 10,000 users on my app", "users", 0, 10_000)
+        let wholes = [weight, users]
+        let lift = draft("Lift for 30 minutes twice a week for my weight", among: wholes)
+        #expect(lift.partOf == weight.id)
+        #expect(lift.step?.title == "Lift for 30 minutes" && lift.step?.perWeek == 2)
+        #expect(draft("Create 5 TikToks a week for my app", among: wholes).partOf == users.id)
+        // "For 30 minutes" is no goal of theirs.
+        #expect(draft("Lift for 30 minutes", among: wholes).partOf == nil)
+        #expect(draft("Cook for my family", among: wholes).partOf == nil)
     }
 
-    @Test func aDayMovedAwayAndBackLeavesACorrectedPlanAsItWas() throws {
-        let draft = draft("run a half marathon")
-        draft.change(.init(title: "Stretch", times: 8, perWeek: 2))
-        func after(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: .now)! }
-        draft.move(to: after(300))
-        let times = draft.plan?.legs.map(\.times)
-        draft.move(to: after(10))
-        #expect(draft.plan?.legs.map(\.times) != times)
-        draft.move(to: after(300))
-        #expect(draft.plan?.legs.map(\.times) == times)
+    @Test func theGoalPickedWins() {
+        let weight = number("Lose 20 pounds", "lb", 192, 172), users = number("Get 10,000 users on my app", "users", 0, 10_000)
+        let draft = draft("Lift for my weight", among: [weight, users])
+        draft.partOf = users.id
+        draft.look(among: [weight, users])
+        #expect(draft.partOf == users.id)
+        draft.partOf = nil
+        draft.look(among: [weight, users])
+        #expect(draft.partOf == nil)
     }
 }

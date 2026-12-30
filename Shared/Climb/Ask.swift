@@ -5,6 +5,8 @@ nonisolated struct Ask: Identifiable, Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         case step(Climb.Leg)
         case number(Climb.Number, now: Double)
+
+        var isStep: Bool { if case .step = self { true } else { false } }
     }
 
     var goalID: UUID
@@ -15,6 +17,8 @@ nonisolated struct Ask: Identifiable, Equatable, Sendable {
     var isDone: Bool
     /// What its instrument shows.
     var dial: Dial
+    /// "1 of 2 this week", for a goal that is only this.
+    var detail: String?
     /// "Weight", "Users".
     var numberName = ""
     /// It waits for its day, so there is nothing to press.
@@ -27,7 +31,13 @@ nonisolated struct Ask: Identifiable, Equatable, Sendable {
         }
     }
 
-    var isNumber: Bool { if case .number = kind { true } else { false } }
+    var isNumber: Bool { !kind.isStep }
+
+    /// As many drums as the number it is going to has digits.
+    var drums: Int {
+        guard case .number(let number, _) = kind else { return Drums(max(dial.all ?? 0, dial.value), unit: dial.unit, step: dial.notch).count }
+        return Drums(max(number.target, number.start), unit: dial.unit, step: dial.notch, isTime: dial.isTime).count
+    }
 
     var title: String {
         switch kind {
@@ -35,10 +45,14 @@ nonisolated struct Ask: Identifiable, Equatable, Sendable {
         case .number: numberName
         }
     }
-    /// What its key says: the step, or where the number stands.
-    var label: String { isNumber ? dial.short : title }
-    /// The goal it is for, under that, unless it is said already.
-    var goalLine: String? { label.localizedCaseInsensitiveContains(goalName) ? nil : goalName }
+    /// On its key when the goal's name is over it already: that it was done, and
+    /// never that it is to be.
+    var did: String {
+        guard case .step(let leg) = kind, title.localizedCaseInsensitiveCompare(goalTitle) == .orderedSame else { return title }
+        return leg.isOnce ? "Did it" : "Did it today"
+    }
+    /// The goal it is a step of, away from Home, unless it is said already.
+    var goalLine: String? { title.localizedCaseInsensitiveContains(goalName) ? nil : goalName }
     /// The same, as a reminder asks it.
     var prompt: String {
         guard case .number(let number, _) = kind else { return title }

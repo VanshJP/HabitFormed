@@ -85,19 +85,14 @@ struct PlanList: View {
         guard mark == .here else { return amount }
         if !leg.isOnce, leg.gate == nil, leg.times > 1 { amount = "\(climb.done(leg)) of \(amount)" }
         let line: String? = switch climb.day(now) {
-        case .rests(let until): "Next \(when(until))"
+        // Which day is next is not ours to say.
+        case .rests: leg.isOnce || leg.isSlow ? nil : "Done for this week"
         case .waits(let day): "Waits for \(day.dayName)"
         case .asleep(let until): "Starts \(until.dayName)"
         case .asks: leg.note.isEmpty ? nil : leg.note
-        case .done, .summited: nil
+        case .done, .summited, .measured: nil
         }
         return [amount, line].compactMap(\.self).joined(separator: "\n")
-    }
-
-    private func when(_ date: Date) -> String {
-        let days = Calendar.current.days(from: now, to: date)
-        if days <= 1 { return "tomorrow" }
-        return days < 7 ? "on \(date.formatted(.dateTime.weekday(.wide)))" : "on \(date.dayName)"
     }
 
     /// In ink, since orange is kept for you.

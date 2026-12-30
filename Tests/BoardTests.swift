@@ -90,7 +90,7 @@ private func goal(_ legs: [Climb.Leg], _ title: String = "Goal", number: Climb.N
     @Test func aStepCanAlwaysBeTaken() throws {
         let run = Climb.Leg(title: "Run", times: 30, perWeek: 3)
         var resting = goal([run])
-        resting.steps = [.init(legID: run.id, day: january(5), at: january(5))]
+        resting.steps = [3, 4, 5].map { .init(legID: run.id, day: january($0), at: january($0)) }
         let rest = [resting].board(on: january(6), calendar: calendar)
         #expect(rest.today.isEmpty && rest.waiting.map(\.isDone) == [false])
         let later = [goal([run], from: 20)].board(on: january(5), calendar: calendar)
@@ -105,11 +105,32 @@ private func goal(_ legs: [Climb.Leg], _ title: String = "Goal", number: Climb.N
         let users = goal([.init(title: "Post", times: 60, perWeek: 5, gate: 1_000)], "1,000 users", number: .init(unit: "users", start: 0, target: 1_000), place: 1)
         let board = [weight, users].board(on: january(5), calendar: calendar)
         #expect(board.scales.map(\.goalID) == [weight.id])
-        #expect((board.today + board.waiting).map(\.label).sorted() == ["0 users", "Post", "Walk for 30 minutes"])
+        #expect((board.today + board.waiting).map(\.title).sorted() == ["Post", "Users", "Walk for 30 minutes"])
         #expect(board.waiting.map(\.goalLine) == ["1,000 users"])
         // Once a week it is asked for, with the steps.
         let due = [weight, users].board(on: january(9), calendar: calendar)
         #expect(due.today.contains { $0.isNumber && $0.goalID == users.id } && due.scales.count == 1)
+    }
+
+    /// What today added is told from what was there.
+    @Test func aNumberSaysHowFarItHasCome() throws {
+        var users = goal([], "Get 1,000 users", number: .init(unit: "users", start: 0, target: 1_000))
+        users.readings = [.init(at: january(2), value: 250), .init(at: january(5).addingTimeInterval(3_600), value: 400)]
+        #expect(try row(users).began == 0.25 && row(users).reach == 0.4 && users.toGo == "600 users to go")
+        // The best it has been: one that dips loses nothing.
+        users.readings.append(.init(at: january(6), value: 380))
+        #expect(try row(users, on: 6).reach == 0.4 && row(users, on: 6).began == 0.4)
+        // Down is as good a way to go.
+        var weight = goal([], "Weigh 170 lb", number: pounds)
+        weight.readings = [.init(at: january(5), value: 179)]
+        #expect(try row(weight).reach == 0.5 && weight.toGo == "9 lb to go")
+        // A scale is read to the nearest line, so its row says the figure, also as it is slid.
+        #expect(try row(weight).standing == "179.0 lb" && row(weight).asks[0].dial.at(178.6).short == "178.6 lb")
+    }
+
+    /// Anything shows, and it is only full when it is there.
+    @Test(arguments: [(0, 0), (0.001, 1), (0.342, 11), (0.999, 31), (1, 32)]) func marksAreHonest(_ reach: Double, _ lit: Int) {
+        #expect(LevelMarks.lit(reach, of: 32) == lit)
     }
 
     /// A key does not say the goal twice.

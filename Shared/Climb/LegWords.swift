@@ -17,6 +17,7 @@ nonisolated extension Climb.Leg {
         if let gate, let number {
             return "\(pace) until \(number.isTime ? "you hit " : "")\(number.text(gate))".firstUppercased
         }
+        if goesOn { return pace.firstUppercased }
         return times == 1 ? "Once" : "\(times) times, \(pace)"
     }
 

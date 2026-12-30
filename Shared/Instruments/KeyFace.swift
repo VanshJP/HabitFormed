@@ -34,8 +34,8 @@ struct KeyFace: View, Animatable {
 
     /// The one it is on its way to, and over it what is left of the one it
     /// comes from.
-    static func between(_ press: Double) -> [(String, Double)] {
-        guard let next = baked.firstIndex(where: { press <= $0.1 }) else { return [("down", 1)] }
+    static func between(_ press: Double, of baked: [(String, Double)] = baked) -> [(String, Double)] {
+        guard let next = baked.firstIndex(where: { press <= $0.1 }) else { return baked.last.map { [($0.0, 1)] } ?? [] }
         guard next > 0, press < baked[next].1 else { return [(baked[next].0, 1)] }
         let (from, to) = (baked[next - 1], baked[next])
         return [(to.0, 1), (from.0, (to.1 - press) / (to.1 - from.1))]

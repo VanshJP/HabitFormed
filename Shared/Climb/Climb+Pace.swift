@@ -23,7 +23,8 @@ nonisolated extension Climb {
     /// More than a week past its day, at this pace. The page then offers to
     /// fit the trail or move the day.
     func isLate(on date: Date, calendar: Calendar = .current) -> Bool {
-        !isSummited && calendar.days(from: summitOn, to: arrival(from: date, calendar: calendar)) > 7
+        // A number alone, or what goes on, has no pace of its own.
+        !isSummited && legs.contains { !$0.goesOn } && calendar.days(from: summitOn, to: arrival(from: date, calendar: calendar)) > 7
     }
 
     /// A slow count that no longer fits comes round sooner.

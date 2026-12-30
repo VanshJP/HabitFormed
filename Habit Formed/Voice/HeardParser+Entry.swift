@@ -68,10 +68,25 @@ nonisolated extension HeardParser {
     }
 
     func step(_ goal: Profile, _ clause: Clause, _ day: Date, amount: Double? = nil) -> Placed {
+        // With no step to its name, "saved $200" moves the number itself.
+        if goal.climb.legs.isEmpty { return amount.map { changed(goal, $0, clause, day) } ?? .lost }
         let amounts = Amounts(clause, unit: goal.climb.number?.unit ?? "")
         guard let leg = Legs.choose(goal.climb, clause, pacedOnly: goal.counts == .measure) else { return .lost }
-        let count = min(max(amounts.times ?? 1, 1), 10)
+        let count = min(max(amounts.times ?? (amount == nil ? Self.many(of: leg, amounts) : nil) ?? 1, 1), 10)
         return .found([.init(goalID: goal.climb.id, what: .step(legID: leg.id, count: count, amount: amount), words: clause.said, day: day)])
+    }
+
+    /// "Two TikToks" is "Create a TikTok" twice, but "10 words" is one "Learn
+    /// 10 words".
+    private static func many(of leg: Climb.Leg, _ amounts: Amounts) -> Int? {
+        let words = Words.of(leg.title)
+        guard !words.contains(where: { $0.value != nil }) else { return nil }
+        let named = Set(words.map(\.stem)).subtracting(Lexicon.stops)
+        return amounts.values.first { !$0.isMoney && $0.value >= 1 && $0.value <= 10 && named.contains(Words.stem($0.unit)) }.map { Int($0.value) }
+    }
+
+    func changed(_ goal: Profile, _ delta: Double, _ clause: Clause, _ day: Date) -> Placed {
+        .found([reading(max(0, goal.climb.numberNow + delta), goal, clause, day, change: delta)])
     }
 
     func reading(_ value: Double, _ goal: Profile, _ clause: Clause, _ day: Date, change: Double? = nil) -> Heard.Entry {

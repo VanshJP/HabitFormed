@@ -15,7 +15,7 @@ struct LogIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         Logger(subsystem: "com.vansh.Habit-Formed", category: "voice")
             .notice("Log, in \(ProcessInfo.processInfo.processName, privacy: .public)")
-        guard let climb = Store.goal(goal.id)?.climb, climb.currentLeg != nil else { throw Trouble.gone }
+        guard let climb = Store.goal(goal.id)?.climb, !climb.isSummited else { throw Trouble.gone }
         let entry: Heard.Entry
         switch LogRule.entry(climb, amount: amount) {
         case .entry(let found): entry = found

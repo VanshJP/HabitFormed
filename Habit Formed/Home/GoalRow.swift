@@ -1,54 +1,55 @@
 import SwiftUI
 
-/// A goal by name, and how far it has come. Tap it for its page.
+/// A goal's name, over everything that is for it, and its number when that is
+/// flipped. Tap the name for its page, and the number to set it.
 struct GoalRow: View {
     var row: Board.Row
+    var number: Ask?
     /// Before today, so there is nothing left to log.
     var isReached = false
     var open: () -> Void
+    var type: (Ask) -> Void = { _ in }
+    /// For what a finger has the scale at.
+    var home: HomeModel?
 
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Button(action: open) {
-            VStack(spacing: 0) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { title.fixedSize(); Spacer(minLength: 0); standing }
-                    VStack(alignment: .leading, spacing: 1) { title; standing }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 4) {
+            Button(action: open) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(row.title)
+                        .font(.face(isReached ? .body : .step)).foregroundStyle(isReached ? palette.quiet : palette.ink)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if flipped == nil { standing }
                 }
-                .padding(.vertical, 8)
-                .frame(minHeight: 48)
-                progress
+                .frame(minHeight: isReached ? 40 : 34)
+                .contentShape(.rect.inset(by: -5))
             }
-            .contentShape(.rect)
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(row.title)
+            .accessibilityValue(isReached ? "Done" : row.standing)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Opens the goal")
+            if let flipped { NumberStrip(ask: flipped, row: row, home: home) { type(flipped) } }
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.title)
-        .accessibilityValue(isReached ? "Done" : row.standing)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Opens the goal")
     }
 
-    private var title: some View {
-        Text(row.title).font(.face(.body)).foregroundStyle(isReached ? palette.quiet : palette.ink).multilineTextAlignment(.leading)
-    }
+    /// Its number, when it has drums of its own. A weight is on the scale.
+    private var flipped: Ask? { number.flatMap { $0.dial.isWeighed || isReached ? nil : $0 } }
 
     @ViewBuilder private var standing: some View {
         if isReached {
             Image(systemName: "checkmark").font(.face(.tiny)).fontWeight(.bold).foregroundStyle(palette.quiet)
+        } else if let number, number.dial.isWeighed {
+            WeightNow(ask: number, home: home).font(.face(.body)).fontWeight(.semibold).foregroundStyle(palette.ink)
         } else {
-            Text(row.standing).font(.face(.small)).monospacedDigit().foregroundStyle(palette.quiet).contentTransition(.numericText())
+            Text(row.standing)
+                .font(.face(.small)).monospacedDigit().foregroundStyle(palette.quiet)
+                .contentTransition(.numericText())
+                .motion(Motion.quick, value: row.standing)
         }
-    }
-
-    /// The hairline under a goal, inked as far as it has come.
-    private var progress: some View {
-        GeometryReader { proxy in
-            palette.hairline.overlay(alignment: .leading) { palette.ink.opacity(0.5).frame(width: proxy.size.width * row.progress) }
-        }
-        .frame(height: 1.5)
-        .clipShape(.capsule)
-        .motion(Motion.roll, value: row.progress)
     }
 }

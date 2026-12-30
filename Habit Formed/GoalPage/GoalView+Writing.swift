@@ -10,13 +10,7 @@ extension GoalView {
 
     /// A one-off, done ahead of its turn or taken back from its own day.
     func check(_ leg: Climb.Leg, isDone: Bool) {
-        withMotion(Motion.roll) {
-            if isDone {
-                for day in Set(goal.climb.steps.filter { $0.legID == leg.id }.map(\.day)) { Logbook.uncheck(goal.id, leg: leg.id, on: day) }
-            } else {
-                log(.step(legID: leg.id, count: 1, amount: nil))
-            }
-        }
+        withMotion(Motion.roll) { home.check(leg, of: goal.climb, isDone: isDone) }
         Haptics.press()
     }
 
@@ -24,10 +18,6 @@ extension GoalView {
         guard let ask = asks(of: goal.climb).first(where: \.isNumber) else { return }
         withMotion(Motion.roll) { home.give(ask, value) }
         Haptics.land()
-    }
-
-    private func log(_ what: Heard.What) {
-        _ = Logbook.apply([.init(goalID: goal.id, what: what, words: "", day: Calendar.current.startOfDay(for: .now))])
     }
 
     func startToday() {
@@ -43,6 +33,12 @@ extension GoalView {
     func move(to day: Date) {
         write { goal.summitOn = day }
         Haptics.tick()
+    }
+
+    /// Takes off the steps that came with it.
+    func simplify() {
+        write { goal.setTrail(goal.climb.simplified) }
+        Haptics.land()
     }
 
     func shift(_ leg: Climb.Leg, by offset: Int) {
@@ -71,8 +67,14 @@ extension GoalView {
             write { goal.put(leg, remove: removesDraft) }
         }
         draft = Climb.Leg(title: "")
-        // The day sheet writes straight to the goal.
+        // The day and how often are written straight to the goal.
         Store.didChange()
+    }
+
+    /// Home says that it is reached, and has the Undo.
+    func finish() {
+        home.finish(goal.climb)
+        dismiss()
     }
 
     /// Leaves first, so nothing is still reading it.

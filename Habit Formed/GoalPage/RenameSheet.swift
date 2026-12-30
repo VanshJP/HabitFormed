@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A goal's title. The short name voice and the reminder use follows it.
+/// A goal in other words.
 struct RenameSheet: View {
     var goal: Goal
 
@@ -23,7 +23,7 @@ struct RenameSheet: View {
     }
 
     private func save() {
-        if title.trimmed != goal.title { (goal.title, goal.name) = (title.trimmed, title.trimmed) }
+        if title.trimmed != goal.title { goal.rename(title.trimmed) }
         Store.didChange()
         dismiss()
     }
