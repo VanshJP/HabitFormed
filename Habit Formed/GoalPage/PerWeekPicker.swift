@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Just once, or every week, and then how many times. "Once" beside "1" would
+/// Just once, or so many times a week. "Once" beside "1" would
 /// be two words for the same answer.
 struct PerWeekPicker: View {
     @Binding var perWeek: Int
@@ -12,18 +12,22 @@ struct PerWeekPicker: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             if allowsOnce {
-                HStack(spacing: 4) {
+                // Side by side while they fit.
+                let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+                row {
                     choice("Just once", isOn: perWeek == 0) { if perWeek > 0 { (last, perWeek) = (perWeek, 0) } }
-                    choice("Every week", isOn: perWeek > 0) { if perWeek == 0 { perWeek = last } }
+                    choice("Times a week", isOn: perWeek > 0) { if perWeek == 0 { perWeek = last } }
                 }
             }
             if perWeek > 0 || !allowsOnce {
-                Text("Times a week")
-                    .font(.face(.tiny))
-                    .foregroundStyle(palette.quiet)
-                    .accessibilityHidden(true)
+                if !allowsOnce {
+                    Text("Times a week")
+                        .font(.face(.tiny))
+                        .foregroundStyle(palette.quiet)
+                        .accessibilityHidden(true)
+                }
                 if typeSize.isAccessibilitySize {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 70))], spacing: 6) { times }
                 } else {

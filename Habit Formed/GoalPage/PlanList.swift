@@ -3,6 +3,7 @@ import SwiftUI
 /// The plan: what is behind folded into one line, the step for now, then the
 /// rest. Every step is changed by tapping it.
 struct PlanList: View {
+    var goal: Goal
     var climb: Climb
     var now: Date
     var edit: (Climb.Leg) -> Void
@@ -76,7 +77,7 @@ struct PlanList: View {
         if case .asleep = climb.day(now) {
             Button(action: startToday) { Text("Start today").underline() }.buttonStyle(.words)
         } else {
-            HealthLine(leg: leg)
+            GoalHealthLine(goal: goal, leg: leg)
         }
     }
 

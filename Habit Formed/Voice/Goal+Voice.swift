@@ -16,7 +16,7 @@ extension Goal {
             readings?.removeAll { $0 === mine }
             modelContext?.delete(mine)
             for old in change.replaced {
-                let reading = Reading(at: old.at, value: old.value)
+                let reading = Reading(at: old.at, value: old.value, healthID: old.healthID)
                 modelContext?.insert(reading)
                 reading.goal = self
             }

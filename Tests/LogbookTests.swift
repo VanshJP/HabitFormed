@@ -114,6 +114,36 @@ import Testing
         #expect(goal.climb.numberNow == 181.8)
     }
 
+    /// Given over what the scale said, Undo has it as the scale said again.
+    @Test func undoneItIsFromHealthAgain() throws {
+        let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170)), id = UUID()
+        goal.record(181.4, at: today, healthID: id)
+        let receipt = try #require(log(goal, .reading(180)))
+        #expect(goal.climb.readings.map(\.value) == [180] && goal.climb.readings[0].healthID == nil)
+        #expect(Logbook.undo(receipt.id))
+        #expect(goal.climb.readings == [.init(at: today, value: 181.4, healthID: id)])
+    }
+
+    /// A weigh-in deleted in Health was a mistake, and so was reaching it.
+    @Test func whatHealthDeletedGoes() throws {
+        let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170)), id = UUID()
+        goal.record(181, at: today.addingTimeInterval(-86_400))
+        goal.record(169.8, at: today, healthID: id)
+        #expect(goal.summitedAt != nil)
+        goal.forget([id])
+        #expect(goal.summitedAt == nil && goal.climb.numberNow == 181)
+    }
+
+    /// Named for a bar, it is no longer read from what you weigh.
+    @Test func aNewNameMayBeAnotherNumber() throws {
+        let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170))
+        goal.health = .weight
+        goal.rename("Weigh 165")
+        #expect(goal.health == .weight && goal.numberTarget == 165)
+        goal.rename("Bench 225")
+        #expect(goal.health == nil)
+    }
+
     // MARK: - Turned by hand
 
     private let lift = Climb.Leg(title: "Lift", times: 0, perWeek: 3)

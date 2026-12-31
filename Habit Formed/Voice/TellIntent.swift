@@ -4,7 +4,7 @@ import AppIntents
 struct TellIntent: AppIntent {
     static let title: LocalizedStringResource = "Say what you did"
     static let description = IntentDescription("Logs everything in a sentence.")
-    /// A wish heard here waits under this key for the app to plan it.
+    /// Goals asked for here wait under this key for the app, to be started.
     static let wishKey = "voice.wish"
 
     @Parameter(title: "What you did", requestValueDialog: "What did you do?") var said: String
@@ -14,7 +14,7 @@ struct TellIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetIntent {
         let outcome = await Voice.hear(said)
         await AfterWrite.finish()
-        if let wish = outcome.wish { UserDefaults.standard.set(wish, forKey: Self.wishKey) }
+        if let wishes = outcome.wishes { UserDefaults.standard.set(wishes.saved, forKey: Self.wishKey) }
         return .result(dialog: "\(answer(outcome))", snippetIntent: LoggedSnippet(receipt: outcome.receipt?.id))
     }
 
@@ -27,7 +27,7 @@ struct TellIntent: AppIntent {
         }
         let unsure = names(outcome.guesses)
         if !unsure.isEmpty { said.append("Not logged, not sure: \(unsure)") }
-        if outcome.wish != nil { said.append("Open Habit Formed to plan the new goal") }
+        if let wishes = outcome.wishes { said.append("Open Habit Formed to start the new \(wishes.goals.count == 1 ? "goal" : "goals")") }
         return said.isEmpty ? "Nothing to log" : said.joined(separator: ". ")
     }
 

@@ -25,12 +25,18 @@ final class Ear {
     @ObservationIgnored private var isStopping = false
     @ObservationIgnored private var loudAt = Date.distantPast
 
+    var isListening: Bool { state == .preparing || state == .listening }
+
     /// The sentence, or nil when cancelled, refused, unavailable or busy.
-    /// Silence gives an empty string.
-    func listen(vocabulary: [String]) async -> String? {
-        await run(vocabulary) { hearing in
+    /// Silence gives an empty string. `isGoal` is for what someone wants, which
+    /// takes more thinking than what they did.
+    func listen(vocabulary: [String], isGoal: Bool = false) async -> String? {
+        #if DEBUG
+        if let script = Self.script { return await play(script, isGoal: isGoal) }
+        #endif
+        return await run(vocabulary, isGoal: isGoal) { hearing in
             guard await AVAudioApplication.requestRecordPermission() else { return false }
-            try self.microphone.start(into: hearing.feed, as: hearing.format) { level in
+            try await self.microphone.start(into: hearing.feed, as: hearing.format) { level in
                 Task { @MainActor in self.heard(level) }
             }
             return true
@@ -49,13 +55,14 @@ final class Ear {
 
     func heard(_ level: Double) {
         guard state == .listening else { return }
-        self.level = level
+        // Up with the voice, and down slowly, or the mark flickers.
+        self.level = max(level, self.level * 0.85)
         if level > 0.35 { loudAt = .now }
     }
 
     /// `source` starts the sound, and says false when it was not allowed to.
-    func run(_ vocabulary: [String], source: (Hearing) async throws -> Bool) async -> String? {
-        guard state != .preparing, state != .listening else { return nil }
+    func run(_ vocabulary: [String], isGoal: Bool = false, source: (Hearing) async throws -> Bool) async -> String? {
+        guard !isListening else { return nil }
         turn += 1
         let mine = turn
         (state, words, level, isStopping) = (.preparing, "", 0, false)
@@ -65,7 +72,8 @@ final class Ear {
             guard try await source(hearing) else { hearing.cancel(); state = .denied; return nil }
             guard mine == turn else { microphone.stop(); hearing.cancel(); return nil }
             state = .listening
-            let isSilent = await wait(for: hearing, turn: mine)
+            try await hearing.begin()
+            let isSilent = await wait(turn: mine, isGoal: isGoal) { hearing.text }
             guard mine == turn else { hearing.cancel(); return nil }
             microphone.stop()
             level = 0
@@ -84,19 +92,34 @@ final class Ear {
         }
     }
 
-    /// Until 1.2 seconds pass with nothing new and no voice, or 2.5 with
-    /// nothing new in a loud room. Six quiet seconds of nothing gives up, and
-    /// that is the one true answer.
-    private func wait(for hearing: Hearing, turn mine: Int) async -> Bool {
+    #if DEBUG
+    /// A turn with no sound in it, for looking at one.
+    func act(isGoal: Bool, _ text: () -> String) async -> String? {
+        guard !isListening else { return nil }
+        turn += 1
+        let mine = turn
+        (state, words, level, isStopping) = (.listening, "", 0, false)
+        _ = await wait(turn: mine, isGoal: isGoal, for: text)
+        guard mine == turn else { return nil }
+        (state, level) = (.idle, 0)
+        return words
+    }
+    #endif
+
+    /// Until nothing new and no voice comes for as long as the words ask for
+    /// (`Pause`), or a little longer in a loud room. Six quiet seconds of nothing
+    /// gives up, and that is the one true answer.
+    private func wait(turn mine: Int, isGoal: Bool, for text: () -> String) async -> Bool {
         let began = Date.now
         var changed = began
         while mine == turn, !isStopping {
             try? await Task.sleep(for: .milliseconds(100))
             guard mine == turn else { return false }
             if Task.isCancelled { cancel(); return false }
-            if hearing.text != words { words = hearing.text; changed = .now }
-            let still = -changed.timeIntervalSinceNow
-            if !words.isEmpty, still > 2.5 || (still > 1.2 && -loudAt.timeIntervalSinceNow > 0.8) { return false }
+            let heard = text()
+            if heard != words { words = heard; changed = .now }
+            let still = -changed.timeIntervalSinceNow, pause = Pause.seconds(after: words, isGoal: isGoal)
+            if !words.isEmpty, still > pause + 1.3 || (still > pause && -loudAt.timeIntervalSinceNow > 0.8) { return false }
             if words.isEmpty, -began.timeIntervalSinceNow > 6, -loudAt.timeIntervalSinceNow > 2 { return true }
             if -began.timeIntervalSinceNow > 30 { return false }
         }

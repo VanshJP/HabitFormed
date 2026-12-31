@@ -5,12 +5,13 @@ import SwiftData
 /// never touched. Launch with `-demo year` (eight goals), `new` (one, day one),
 /// `plans` (fourteen from when a goal came with steps), `many` (all of those),
 /// `crowd` (twice that), a number for that many, `done` (today's steps taken)
-/// or `empty`. Add `-open new`, `share`, `goal`, `number`
-/// or `reached` to start on that screen, with `-goal 2` for the third. Debug
+/// or `empty`. Add `-open new`, `share`, `goal`, `number`,
+/// `reached` or `listen` to start on that screen, with `-goal 2` for the third. Debug
 /// builds only.
 enum Demo {
     static var opens: String? { isOn ? UserDefaults.standard.string(forKey: "open") : nil }
-    /// `-words "run a half marathon"` types a new goal, `-plan 1` goes on from it.
+    /// `-words "run a half marathon"` types a new goal, `-plan 1` goes on from it,
+    /// and `-speak "I want to run a half marathon"` says it.
     static var words: String? { isOn ? UserDefaults.standard.string(forKey: "words") : nil }
     static var goalIndex: Int { UserDefaults.standard.integer(forKey: "goal") }
 

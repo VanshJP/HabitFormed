@@ -114,7 +114,7 @@ enum Logbook {
 
     /// A number given, in the place of any other of that day.
     private static func write(_ value: Double, to goal: Goal, at time: Date, in change: inout Receipt.Change) {
-        change.replaced = (goal.readings ?? []).filter { Calendar.current.isDate($0.at, inSameDayAs: time) }.map { .init(at: $0.at, value: $0.value) }
+        change.replaced = (goal.readings ?? []).filter { Calendar.current.isDate($0.at, inSameDayAs: time) }.map { .init(at: $0.at, value: $0.value, healthID: $0.healthID) }
         goal.record(value, at: time)
         change.written = .init(at: time, value: value)
     }

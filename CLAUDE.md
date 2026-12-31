@@ -69,7 +69,8 @@ What is made today is one of these:
   `gate` ends when the goal's number gets there (100 users), not when the times
   are done. A leg with `adds` moves the number by itself ("Move $100").
 - **`Step`**: one time a leg was done, on a day. A day can hold several.
-- **`Reading`**: the goal's number as the person gave it, on a day.
+- **`Reading`**: the goal's number as the person gave it, on a day, or as Apple
+  Health had it (`healthID`).
 
 `Climb` is the plain value made from a goal, and the only place its sums are
 done: current leg, altitude, what a day asks, pace, weeks, dial. Views, the
@@ -214,13 +215,33 @@ once. No servers, no accounts, no analytics, ever.
 What is picked by hand wins until the words say otherwise. Only a last day that was
 given ends something done every week.
 
+**Apple Health** checks off what it can see being done: a run, a walk, a hike, a
+ride, a swim, strength, yoga, mindful minutes (`Lexicon.health`). Every new goal
+says who checks it off, always in the same place: a switch that names what Health
+would count ("Count runs from Apple Health"), or "You check this off yourself". A
+step is counted only where its switch is on (`Leg.health`), and its page has the
+same switch.
+
+**A weight or body fat** is read from Apple Health where the goal's own switch is on
+(`Goal.health`, "Read your weight from Apple Health"), and "How much now?" then has
+the answer in it (`HealthReadings`, `HealthWatch.readBody`).
+
+- What is lifted is in pounds too. `Guide.health` goes by the words, and in doubt it
+  is not yours: "Bench 225" must never be written over by what you weigh.
+- The last weigh-in of a day is that day's. A day given by hand stays as it was given.
+- One that Health no longer shows may only be out of what the app may read. It is
+  taken off when Health says it was deleted, and never because it is missing.
+- Half or twice what the goal is about is someone else on the scale.
+- It is asked for apart from workouts (`HealthWatch.Share`), when it is first wanted.
+- A goal reached that way has its page the next time Home is open (`Setting.reached`).
+
 `Guide.plan`, `Writer`, `Fitter` and the steps in `Library` wrote whole plans. No
 screen asks for one now.
 
 ## Voice
 
 One sentence can log several goals, correct a number, take something back or
-start a goal. `Voice.hear` is the one way in, for the microphone, Siri and the
+ask for new goals. `Voice.hear` is the one way in, for the microphone, Siri and the
 control.
 
 - The on-device model and the rules (`HeardParser`) both read the sentence.
@@ -233,6 +254,21 @@ control.
 - `Logbook` writes every step and number, by touch or by voice, and each act
   leaves one `Receipt` that Undo takes back whole: what it wrote goes, and what it
   took away (`gone`) comes back as it was. A second tap takes back that step alone.
+- **New goals** (`Wishes`): the model writes down each goal it hears in plain
+  lines (`WishModel`), and may only leave words out, or put in "Reach". A line
+  with a word or a number that was not said is dropped, and with none left it is
+  the sentence as it was said. A line that lost too much ("170", or its day) is
+  the part of the sentence it came from. With no answer in time, or no model, the
+  rules part what is plain (`Wishes.parted`). Each goal is shown with its own
+  Start, one after another ("Goal 1 of 2"), and none is made without it. "And to
+  do that I'll lift" is for the goal before it. The model is asked only when the
+  rules hear a wish, or nothing else came of the sentence, so a log never waits
+  for it. It answers in lines because an answer in a set shape is refused for a
+  weight or for sugar.
+- **Listening** (`Ear`): the microphone opens first, and what is said while the model
+  loads waits for it. How long a pause ends the sentence goes by the words
+  (`Pause`): 1.2 seconds after a log, 2.2 after something wanted, 3.5 when it
+  trails off ("I want to"). Pressing the key ends it at once.
 - Where nothing can be heard (the simulator, or a microphone turned down) the
   same button has the sentence typed.
 
@@ -246,10 +282,11 @@ control.
   it moves nothing. The page goes in under the foot at an edge, not a fade; with
   nothing under it there is no edge, and a tap on it never reaches what is hidden. Nothing moves as things are done. When a goal
   is reached the page is its own: its number, or every step it took, lit.
-- **New goal** (`NewGoal/`): one screen. One question, typed or said, and under it
-  what it will be at Home, as it is typed: its name and its key, its number on
-  drums, or its days to go. Then just once or every week, how many times, the day, and the goal it is
-  for, each a tap to change, and Start. A
+- **New goal** (`NewGoal/`): one screen. One question, typed or said with the round
+  key beside Start, and under it
+  what it will be at Home, as it is typed or once it was said: its name and its key, its number on
+  drums, or its days to go. Then who checks it off, just once or how many times a
+  week, the day, and the goal it is for, each a tap to change, and Start. A
   number is asked where it stands.
 - **Goal** (`GoalPage/`): its instrument, large, the keys of what is for it and one
   more to add, its days so far in dots. The day, how often and what it is for are changed
@@ -336,6 +373,11 @@ Tools/                  what bakes the art and the sounds; not part of any targe
 xcodebuild -project "Habit Formed.xcodeproj" -scheme "Habit Formed" \
   -destination "platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2" build
 ```
+
+The simulator has no speech recognition. `-speak "I want to run a marathon"` plays
+the words to any screen that listens, and `-say` reads a sentence and logs what
+came of it. The on-device model answers in the iOS 27 simulators, a minute or so after
+one starts.
 
 Debug builds take `-demo year` (eight goals), `plans` (fourteen made the old way),
 `many` (all of those), `crowd` (twice that), a number for that many, `new`, `done`

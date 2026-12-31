@@ -26,7 +26,7 @@ nonisolated extension Guide {
 
     private static func season(_ date: Date, _ calendar: Calendar) -> Int { Season.upcoming(from: date, calendar: calendar) }
 
-    private static let lead = Pattern(#"^\s*(?:(?:this year|next year|my goal is|my goal|goal|i want|i wanna|i would like|i'?d like|i will|i'?m going|i'?m gonna|i need|i'd love|i want for myself)\b[\s:,]*(?:to\b|is to\b)?|to\b)\s*"#)
+    private static let lead = Pattern(#"^\s*(?:(?:this year|next year|my goal is|my goal|goal|i want|i wanna|i would like|i'?d like|i will|i'?m going|i'?m gonna|i'?m trying|i need|i'd love|i want for myself)\b[\s:,]*(?:to\b|is to\b)?|to\b)\s*"#)
     private static let spaces = Pattern(#"\s+"#)
     private static let dangling = Pattern(#"[\s,]+(?:by|in|on|before|for|until|and)?[\s.,!?;:]*$"#)
     private static let proper = Pattern(#"\b(rainier|kilimanjaro|whitney|fuji|everest|elbrus|denali|shasta|matterhorn|spanish|french|german|italian|japanese|korean|mandarin|chinese|portuguese|arabic|russian|hindi|gujarati|english|japan|italy|france|spain|iceland|europe|asia|africa|india|mexico|peru|greece|ireland|scotland|portugal|thailand|swift|python|javascript)\b"#)

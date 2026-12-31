@@ -56,6 +56,14 @@ nonisolated extension HeardParser {
         return entry
     }
 
+    /// Nothing in it was done, and it may still ask for something: "start
+    /// meditating every day". What is only for today is not a goal.
+    func mayBeWish(_ text: String) -> Bool {
+        let clauses = Clause.split(text).joined().map(Clause.init)
+        return !isPointing(text) && !Self.soon.matches(Words.plain(text))
+            && clauses.contains { !$0.isNegated && !$0.isSomeoneElses }
+    }
+
     private static let pointers = Set("no sorry actually wait oops i im meant mean make that it its was at lb kg percent pounds"
         .split(separator: " ").map(String.init))
 

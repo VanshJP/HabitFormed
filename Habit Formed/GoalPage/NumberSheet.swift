@@ -43,6 +43,8 @@ struct TypedNumber: View {
     var button: String
     /// It can be the same as last time.
     var takesStart = false
+    /// Where it stands was read from Apple Health.
+    var isFromHealth = false
     var use: (Double) -> Void
 
     @State private var text = ""
@@ -70,7 +72,9 @@ struct TypedNumber: View {
                     .multilineTextAlignment(.center)
             }
             // "How many users now?" has said it.
-            if !number.question.contains(number.words) { Text(number.words).font(.face(.body)).foregroundStyle(palette.quiet) }
+            if !number.question.contains(number.words) {
+                Text(isFromHealth && text.isEmpty ? "\(number.words), from Apple Health" : number.words).font(.face(.body)).foregroundStyle(palette.quiet)
+            }
             let given = value ?? (takesStart && text.isEmpty ? start : nil)
             Button(button) { if let given { use(given) } }
                 .buttonStyle(.solid)

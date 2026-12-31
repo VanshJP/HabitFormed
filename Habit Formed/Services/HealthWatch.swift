@@ -1,17 +1,25 @@
 import HealthKit
 import UIKit
 
-/// Checks off steps that Apple Health saw you do. It only ever reads.
+/// Checks off steps that Apple Health saw you do, and keeps a weight up to date.
+/// It only ever reads.
 enum HealthWatch {
-    private static let store = HKHealthStore()
+    /// What is asked for together, once, when it is first wanted.
+    enum Share: CaseIterable {
+        case activity, body
+
+        var key: String { self == .activity ? Setting.healthIsOn : Setting.healthBodyIsOn }
+        var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
+        var types: [HKSampleType] { self == .activity ? [.workoutType(), mindful] : HealthNumber.allCases.map(\.type) }
+    }
+
+    static let store = HKHealthStore()
     private static let mindful = HKCategoryType(.mindfulSession)
-    private static var types: [HKSampleType] { [.workoutType(), mindful] }
-    private static var queries: [HKObserverQuery] = []
+    private static var queries: [HKSampleType: HKObserverQuery] = [:]
     private static var task: Task<Void, Never>?
     private static var isStale = false
 
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
-    private static var isOn: Bool { UserDefaults.standard.bool(forKey: Setting.healthIsOn) }
 
     /// At launch, so a background delivery finds its observers in place.
     static func start() {
@@ -22,20 +30,20 @@ enum HealthWatch {
     }
 
     /// Asks. Whether reading was allowed is something Health never says.
-    static func allow() async {
+    static func allow(_ share: Share) async {
         do {
-            try await store.requestAuthorization(toShare: [], read: Set(types))
+            try await store.requestAuthorization(toShare: [], read: Set(share.types))
         } catch {
             return
         }
-        UserDefaults.standard.set(true, forKey: Setting.healthIsOn)
+        UserDefaults.standard.set(true, forKey: share.key)
         observe()
         sync()
     }
 
     private static func observe() {
-        guard isAvailable, isOn, queries.isEmpty else { return }
-        for type in types {
+        guard isAvailable else { return }
+        for type in Share.allCases.filter(\.isOn).flatMap(\.types) where queries[type] == nil {
             let query = HKObserverQuery(sampleType: type, predicate: nil) { @Sendable _, completion, _ in
                 nonisolated(unsafe) let finish = completion
                 Task { @MainActor in
@@ -45,25 +53,30 @@ enum HealthWatch {
                 }
             }
             store.execute(query)
-            queries.append(query)
+            queries[type] = query
             store.enableBackgroundDelivery(for: type, frequency: .immediate) { _, _ in }
         }
     }
 
     static func sync() {
-        guard isAvailable, isOn else { return }
+        guard isAvailable, Share.allCases.contains(where: \.isOn) else { return }
         isStale = true
         guard task == nil else { return }
         task = Task {
             while isStale {
                 isStale = false
-                await check()
+                let isChecked = Share.activity.isOn ? await check() : false
+                let isRead = Share.body.isOn ? await readBody() : false
+                guard isChecked || isRead else { continue }
+                Store.didChange()
+                await AfterWrite.finish()
             }
             task = nil
         }
     }
 
-    private static func check() async {
+    /// Whether anything was checked off.
+    private static func check() async -> Bool {
         let now = Date.now
         let calendar = Calendar.current
         let from = calendar.date(byAdding: .day, value: 1 - HealthMatch.days, to: calendar.startOfDay(for: now))
@@ -85,9 +98,7 @@ enum HealthWatch {
             guard let goal = goals.first(where: { $0.id == check.goalID }) else { continue }
             if goal.check(check.legID, on: check.day, at: check.at, fromHealth: true) { changed = true }
         }
-        guard changed else { return }
-        Store.didChange()
-        await AfterWrite.finish()
+        return changed
     }
 
     /// A hike is a walk too.

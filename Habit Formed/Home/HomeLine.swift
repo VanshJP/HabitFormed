@@ -8,7 +8,8 @@ struct HomeLine: View {
     var body: some View {
         ZStack {
             if home.isListening {
-                Text(home.ear.words.isEmpty ? "Listening" : home.ear.words).modifier(Said())
+                // The last words are the ones being said.
+                Text(home.ear.words.isEmpty ? "Listening" : home.ear.words).truncationMode(.head).modifier(Said())
             } else if let guess = home.guess {
                 question(guess)
             } else if let note = home.note {

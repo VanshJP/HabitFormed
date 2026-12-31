@@ -46,6 +46,8 @@ nonisolated struct Climb: Identifiable, Equatable, Sendable {
     struct Reading: Equatable, Sendable {
         var at: Date
         var value: Double
+        /// What it is in Apple Health. Nil when it was given by hand.
+        var healthID: UUID?
     }
 
     struct Number: Equatable, Sendable {

@@ -29,6 +29,8 @@ extension Goal {
     func rename(_ words: String) {
         let old = climb, plan = Guide.goal(words, startingAt: hasNumber ? numberStart : nil)
         (title, name) = (words, words)
+        // A bar is not read from what you weigh.
+        defer { if health != nil, Guide.health(in: title, unit: unit) != health { health = nil } }
         guard !old.hasPlan, let plan else { return settle() }
         if let number = plan.number, hasNumber, number.unit == unit, number.goesDown == old.number?.goesDown {
             numberTarget = number.target
@@ -51,6 +53,11 @@ extension Goal {
         if remove { values.take(off: leg, number: number) } else { values.put(leg, number: &number) }
         if let number { numberTarget = number.target }
         setTrail(values)
+    }
+
+    /// Lets Apple Health check a step off when it sees one of these, or no longer.
+    func count(_ legID: UUID, from health: HealthKind?) {
+        trail.first { $0.id == legID }?.healthRaw = health?.rawValue ?? ""
     }
 
     func move(_ legID: UUID, by offset: Int) {

@@ -53,6 +53,12 @@ nonisolated enum Lexicon {
         return tags
     }
 
+    /// What Apple Health would see of it, if it can.
+    static func health(in title: String) -> HealthKind? {
+        let tags = tags(of: Words.of(title))
+        return HealthKind.allCases.first { tags.contains(tag(of: $0)) }
+    }
+
     static func tag(of health: HealthKind) -> String {
         switch health {
         case .run: "run"

@@ -13,8 +13,10 @@ struct HomeView: View {
     /// How much of the page is under the foot.
     @State private var under = HomeFoot.Under.nothing
     @AppStorage(ListenIntent.requestKey, store: ListenIntent.defaults) private var isAskedToListen = false
-    /// A goal asked for through Siri.
+    /// Goals asked for through Siri, or left to make after the first of all.
     @AppStorage(TellIntent.wishKey) private var wish = ""
+    /// One that Apple Health took over the line.
+    @AppStorage(Setting.reached) private var reached = ""
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -37,7 +39,7 @@ struct HomeView: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
-            case .new(let words): NewGoalView(words: words)
+            case .new(let said): NewGoalView(said: said)
             case .number(let goal, let ask): NumberSheet(goal: goal) { home.give(ask, $0) }
             case .share(let goal): ShareView(goalID: goal)
             }
@@ -51,18 +53,20 @@ struct HomeView: View {
         .onChange(of: goals.map(\.id)) { old, new in
             if let id = new.last(where: { !old.contains($0) }) { home.show(id) }
         }
-        .onChange(of: home.wish) { _, wish in
-            guard let wish else { return }
-            sheet = .new(wish)
-            home.wish = nil
+        .onChange(of: home.wishes) { _, wishes in
+            guard let wishes else { return }
+            sheet = .new(wishes)
+            home.wishes = nil
         }
         .onChange(of: wish, initial: true) { askIfWished() }
         .onChange(of: isAskedToListen, initial: true) { listenIfAsked() }
+        .onChange(of: reached, initial: true) { showReached() }
         .onChange(of: phase) {
             guard phase == .active else { return }
             now = .now
             listenIfAsked()
             askIfWished()
+            showReached()
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in now = .now }
     }
@@ -91,7 +95,7 @@ struct HomeView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { TopFade() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeFoot(home: home, under: under, share: { sheet = .share(nil) }, add: { sheet = .new("") })
+            HomeFoot(home: home, under: under, share: { sheet = .share(nil) }, add: { sheet = .new(nil) })
         }
         .accessibilityHidden(home.reached != nil)
     }
@@ -138,26 +142,33 @@ struct HomeView: View {
 
     private func askIfWished() {
         guard !wish.isEmpty, phase == .active else { return }
-        sheet = .new(wish)
+        sheet = .new(Wishes(saved: wish) ?? Wishes(goals: [wish]))
         wish = ""
+    }
+
+    private func showReached() {
+        guard !reached.isEmpty, phase == .active else { return }
+        if let id = UUID(uuidString: reached), Store.goal(id)?.summitedAt != nil { withMotion(Motion.finish) { home.reached = id } }
+        reached = ""
     }
 
     private func openDemo() {
         guard let screen = Demo.opens else { return }
-        if screen == "new" { return sheet = .new(Demo.words ?? "") }
+        if screen == "new" { return sheet = .new(nil) }
         guard let goal = goals[safe: Demo.goalIndex] else { return }
         switch screen {
         case "share": sheet = .share(nil)
         case "goal": path = [goal.id]
         case "number": sheet = [goal.climb].board(on: now).rows.first?.asks.first(where: \.isNumber).map { .number(goal, $0) }
         case "reached": home.reached = goal.id
+        case "listen": home.listen()
         default: break
         }
     }
 }
 
 private enum HomeSheet: Identifiable {
-    case new(String), number(Goal, Ask), share(UUID?)
+    case new(Wishes?), number(Goal, Ask), share(UUID?)
 
     var id: String {
         switch self {

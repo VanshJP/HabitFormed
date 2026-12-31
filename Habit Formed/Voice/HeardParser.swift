@@ -31,7 +31,13 @@ nonisolated struct HeardParser: Sendable {
     }
 
     private static let wanting = Pattern(#"^(?:so |oh |(?:this|next) year,? )?(i want to|i wanna|i would like to|id like to|id love to|i also want to|my (new )?goal is|new goal|add (a|the) goal|i want|im going to (?=.*\b(this|next) year\b))"#)
-    private static let soon = Pattern(#"\b(today|tonight|tomorrow|later|this (morning|afternoon|evening|week))\b"#)
+    static let soon = Pattern(#"\b(today|tonight|tomorrow|later|this (morning|afternoon|evening|week))\b"#)
+
+    /// "I want to ...", and not only for today.
+    static func isWish(_ text: String) -> Bool {
+        let plain = Words.plain(text)
+        return wanting.matches(plain) && !soon.matches(plain)
+    }
 
     private func log(_ text: String) -> Heard {
         let groups = Clause.split(text).map { $0.map(Clause.init) }
@@ -47,7 +53,7 @@ nonisolated struct HeardParser: Sendable {
             for var clause in group {
                 let day = days[index]
                 index += 1
-                if Self.wanting.matches(clause.plain), !Self.soon.matches(clause.plain) {
+                if Self.isWish(clause.plain) {
                     heard.wish = clause.said
                     wishing = true
                     continue

@@ -28,6 +28,9 @@ final class Goal {
     var unit: String = ""
     var numberStart: Double = 0
     var numberTarget: Double = 0
+    /// What of Apple Health its number is read from, or empty when it is given
+    /// by hand.
+    var healthRaw: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \Leg.goal) var legs: [Leg]? = []
     @Relationship(deleteRule: .cascade, inverse: \Step.goal) var steps: [Step]? = []
@@ -50,6 +53,11 @@ final class Goal {
         set { (summitKey, isUndated) = (DayKey.key(newValue), false) }
     }
 
+    var health: HealthNumber? {
+        get { HealthNumber(rawValue: healthRaw) }
+        set { healthRaw = newValue?.rawValue ?? "" }
+    }
+
     var trail: [Leg] { (legs ?? []).sorted { $0.order < $1.order } }
 
     var climb: Climb {
@@ -59,7 +67,7 @@ final class Goal {
             number: hasNumber ? .init(unit: unit, start: numberStart, target: numberTarget) : nil,
             legs: trail.map(\.value),
             steps: (steps ?? []).map { .init(legID: $0.legID, day: $0.day, at: $0.at, adds: $0.adds) }.sorted { $0.at < $1.at },
-            readings: (readings ?? []).map { .init(at: $0.at, value: $0.value) }.sorted { $0.at < $1.at }
+            readings: (readings ?? []).map { .init(at: $0.at, value: $0.value, healthID: $0.healthID) }.sorted { $0.at < $1.at }
         )
     }
 }
@@ -92,15 +100,25 @@ extension Goal {
         settle()
     }
 
-    /// Writes the goal's number down, one reading a day.
-    func record(_ value: Double, at time: Date = .now) {
+    /// Writes the goal's number down, one reading a day. `healthID` is what it was
+    /// in Apple Health, when it came from there.
+    func record(_ value: Double, at time: Date = .now, healthID: UUID? = nil) {
         for old in readings ?? [] where Calendar.current.isDate(old.at, inSameDayAs: time) {
             readings?.removeAll { $0 === old }
             modelContext?.delete(old)
         }
-        let reading = Reading(at: time, value: value)
+        let reading = Reading(at: time, value: value, healthID: healthID)
         modelContext?.insert(reading)
         reading.goal = self
+        settle()
+    }
+
+    /// Takes off what was since deleted from Apple Health.
+    func forget(_ healthIDs: Set<UUID>) {
+        for old in readings ?? [] where old.healthID.map(healthIDs.contains) == true {
+            readings?.removeAll { $0 === old }
+            modelContext?.delete(old)
+        }
         settle()
     }
 

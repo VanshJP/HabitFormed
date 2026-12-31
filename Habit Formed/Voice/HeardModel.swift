@@ -22,7 +22,7 @@ enum HeardModel {
         let prompt = ModelPrompt(goals: climbs.filter { !$0.isSummited })
         let parts = Array(parts.prefix(ModelPrompt.mostParts))
         guard isThere, !parts.isEmpty, !prompt.goals.isEmpty else { return nil }
-        return await first(within: seconds) { try await ask(String(said.prefix(400)), parts, prompt) }
+        return await inTime(seconds) { try await ask(String(said.prefix(400)), parts, prompt) }
     }
 
     private static func ask(_ said: String, _ parts: [String], _ prompt: ModelPrompt) async throws -> [ModelItem] {
@@ -46,25 +46,6 @@ enum HeardModel {
                 part: i, goalID: goal?.id,
                 happened: ModelItem.Happened(rawValue: try text("happened")) ?? .not,
                 amount: hasNumber[i] ? ModelItem.Amount(rawValue: try text("means")) : nil)
-        }
-    }
-
-    /// The answer, or nothing once the time is up, whether or not the model
-    /// stops when told to.
-    private static func first(within seconds: Double, _ work: @escaping () async throws -> [ModelItem]) async -> [ModelItem]? {
-        await withCheckedContinuation { continuation in
-            var isAnswered = false
-            func answer(_ items: [ModelItem]?) {
-                guard !isAnswered else { return }
-                isAnswered = true
-                continuation.resume(returning: items)
-            }
-            let asking = Task { answer(try? await work()) }
-            Task {
-                try? await Task.sleep(for: .seconds(seconds))
-                asking.cancel()
-                answer(nil)
-            }
         }
     }
 }

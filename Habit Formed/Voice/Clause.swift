@@ -14,7 +14,7 @@ nonisolated struct Clause: Sendable {
     /// With what an "instead of" cuts from `plain`, where the day may be.
     var whole: String
 
-    private static let others = Pattern(#"^(my (sister|brother|wife|husband|friend|son|daughter|kids?|mom|mum|dad|cousin|boss|roommate|partner|neighbor|coworker)|he|she|they) (has|have|is|are|was|were|\w+ed|ran|did|went|got|swam|rode|wrote|read|finished|posted|saved)\b"#)
+    private static let others = Pattern(#"^(my (sister|brother|wife|husband|friend|son|daughter|kids?|mom|mum|dad|cousin|boss|roommate|partner|neighbor|coworker)|he|she|they) (wants?|wanted|needs?|hopes?|has|have|is|are|was|were|\w+ed|ran|did|went|got|swam|rode|wrote|read|finished|posted|saved)\b"#)
 
     private static let someone = Pattern(#"\b(he|she|they|his|her|their|sister|brother|wife|husband|friend|son|daughter|kids?|mom|mum|dad|cousin|boss|roommate|partner|neighbor|coworker)\b"#)
 

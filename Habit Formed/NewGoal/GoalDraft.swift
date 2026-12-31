@@ -15,11 +15,17 @@ final class GoalDraft {
     /// The number as they put it: the 170 of "weigh 170 lb", the 20 of "lose 20
     /// pounds". None when it was only supposed.
     private(set) var aim: Double?
+    /// What Apple Health has of its number: your weight, and never a bar's.
+    private(set) var healthNumber: HealthNumber?
+    /// Whether Apple Health may check it off, or say where it is, when that was
+    /// picked. Otherwise it does once it is let to for any goal.
+    private(set) var picksHealth: Bool?
     /// The goal it is for.
     var partOf: UUID? { didSet { hasPicked = true } }
     private var hasPicked = false
-    /// Where its number stands is being given.
+    /// Where its number stands is being given, and where Health has it already.
     private(set) var asksNumber = false
+    private(set) var known: Double?
 
     var step: Climb.Leg? { plan?.legs.first }
     /// Done so often, or once: not a count, whose pace follows from its day.
@@ -42,7 +48,10 @@ final class GoalDraft {
         // Picked for other words: a number has no pace, and what goes on no day.
         if read?.saysPace != false || read?.legs.first?.adds != 0 { perWeek = nil }
         if read?.saysDay != false || read?.legs.first?.goesOn == true { day = nil }
+        let health = step?.health, before = healthNumber
         plan = read == nil ? nil : Guide.goal(said, perWeek: perWeek, by: day)
+        healthNumber = plan.flatMap { plan in plan.legs.isEmpty ? plan.number.flatMap { Guide.health(in: plan.title, unit: $0.unit) } : nil }
+        if step?.health != health || healthNumber != before { picksHealth = nil }
         aim = number()
     }
 
@@ -65,8 +74,22 @@ final class GoalDraft {
         plan = Guide.goal(said, perWeek: perWeek, by: self.day)
     }
 
-    /// Only the person knows where the number is now.
-    func askNumber() { asksNumber = true }
+    func pick(health: Bool) { picksHealth = health }
+
+    /// The plan as it is begun: what Health was not let to count, it never will
+    /// by itself.
+    func begun(_ plan: Plan, isAllowed: Bool) -> Plan {
+        guard !isAllowed || picksHealth == false else { return plan }
+        var plan = plan
+        for i in plan.legs.indices { plan.legs[i].health = nil }
+        return plan
+    }
+
+    /// What its number is read from once it is begun.
+    func reads(isAllowed: Bool) -> HealthNumber? { isAllowed && picksHealth != false ? healthNumber : nil }
+
+    /// Only the person knows where the number is now, or their scale.
+    func askNumber(known: Double? = nil) { (self.known, asksNumber) = (known, true) }
     func back() { asksNumber = false }
 
     /// The goal with its number where they said. A loss is counted from there,

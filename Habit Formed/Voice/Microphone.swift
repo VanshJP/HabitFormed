@@ -7,13 +7,9 @@ final class Microphone {
     private var isTapped = false
 
     func start(into feed: AsyncStream<AnalyzerInput>.Continuation, as format: AVAudioFormat,
-               level: @escaping @Sendable (Double) -> Void) throws {
+               level: @escaping @Sendable (Double) -> Void) async throws {
         #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-        // Without this, haptics go quiet while recording.
-        try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
-        try session.setActive(true)
+        try await Self.open()
         #endif
         // A missing input would crash the tap.
         guard engine.inputNode.outputFormat(forBus: 0).sampleRate > 0 else { throw Hearing.Unavailable() }
@@ -22,6 +18,17 @@ final class Microphone {
         engine.prepare()
         try engine.start()
     }
+
+    #if os(iOS)
+    /// Off the main thread: it can take a while, and the key is on its way down.
+    @concurrent private nonisolated static func open() async throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+        // Without this, haptics go quiet while recording.
+        try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        try session.setActive(true)
+    }
+    #endif
 
     /// nonisolated: the tap runs on an audio thread.
     private nonisolated static func tap(_ input: AVAudioInputNode, into feed: AsyncStream<AnalyzerInput>.Continuation,

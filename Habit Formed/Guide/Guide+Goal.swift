@@ -42,9 +42,8 @@ nonisolated extension Guide {
         // It ends only when a last day was given. Otherwise it goes on.
         let weeks = Double(max(Calendar.current.days(from: start, to: wish.summitOn), 1)) / 7
         let times = perWeek == 0 ? 1 : wish.saidDay ? max(Int((weeks * Double(perWeek)).rounded()), 1) : 0
-        let tags = Lexicon.tags(of: Words.of(title))
         goal.legs = [.init(title: title, times: times, perWeek: perWeek,
-                           health: perWeek == 0 ? nil : HealthKind.allCases.first { tags.contains(Lexicon.tag(of: $0)) })]
+                           health: perWeek == 0 ? nil : Lexicon.health(in: title))]
         goal.saysPace = says
         if perWeek > 0 { goal.name = title }
         return goal
@@ -75,7 +74,7 @@ nonisolated extension Guide {
         return (tidy("\(match[1])\(article) \(one)\(match[4])"), many)
     }
 
-    private static let pace = Pattern(#",?\s*\b(?:(?:\#(count)|once|twice|thrice)\s*(?:times|time|x|days|nights)?\s*(?:a|per|each|every|/)\s*(?:week|wk)|\d\s*x\s*weekly|every single day|every ?day|each day|every other day|per day|a day|daily|nightly|weekly|every week)\b"#)
+    private static let pace = Pattern(#",?\s*\b(?:(?:(?:\#(count)|once|twice)\s+(?:or|to)\s+)?(?:\#(count)|once|twice|thrice)\s*(?:times|time|x|days|nights)?\s*(?:a|per|each|every|/)\s*(?:week|wk)|\d\s*x\s*weekly|every single day|every ?day|each day|every other day|per day|a day|daily|nightly|weekly|every week)\b"#)
 
     /// The words without how often: "Lift for 30 minutes two times a week" is
     /// "Lift for 30 minutes".

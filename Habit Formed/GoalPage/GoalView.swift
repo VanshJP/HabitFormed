@@ -35,7 +35,8 @@ struct GoalView: View {
                     )
                     // What waits for its day has nothing to press, and its line says when.
                     ForEach(asks(of: climb).filter { !$0.isClosed || climb.hasPlan }) { ask in GoalInstrument(ask: ask, home: home) { sheet = .number } }
-                    if !climb.hasPlan, let leg = climb.currentLeg { HealthLine(leg: leg).frame(maxWidth: .infinity).padding(.top, 4) }
+                    if climb.isGivenByHand, !climb.isSummited { GoalNumberLine(goal: goal).padding(.top, 14) }
+                    if !climb.hasPlan, let leg = climb.currentLeg { GoalHealthLine(goal: goal, leg: leg).padding(.top, 14) }
                     if !parts.isEmpty || climb.canHaveParts && !climb.hasPlan && !climb.isSummited {
                         PartKeys(parts: parts, now: now, home: home, open: { opened = $0 }, add: { sheet = .new }).padding(.top, 22)
                     }
@@ -45,7 +46,7 @@ struct GoalView: View {
                     // Under what is turned, which it would move as it comes and goes.
                     if climb.isLate(on: now) { PaceNote(climb: climb, now: now, fit: fit, move: move(to:)).padding(.bottom, 22) }
                     if climb.hasPlan {
-                        PlanList(climb: climb, now: now, edit: edit, add: add, check: check, move: shift, startToday: startToday)
+                        PlanList(goal: goal, climb: climb, now: now, edit: edit, add: add, check: check, move: shift, startToday: startToday)
                             .id("plan")
                         if !climb.isSummited {
                             Button("Remove these steps") { confirmsRemoval = true }.buttonStyle(.words)

@@ -78,6 +78,45 @@ import Testing
 
     @Test func aSupposedNumberIsNotShown() { #expect(draft("lose weight").aim == nil && draft("Lift twice a week").aim == nil) }
 
+    // MARK: - Apple Health
+
+    /// What is switched on when it starts is what Health may count, and no more.
+    @Test func healthCountsOnlyWhatItWasLetTo() throws {
+        let run = draft("Run 3 times a week"), plan = try #require(run.plan)
+        #expect(run.step?.health == .run)
+        #expect(run.begun(plan, isAllowed: true).legs[0].health == .run)
+        #expect(run.begun(plan, isAllowed: false).legs[0].health == nil)
+        run.pick(health: false)
+        #expect(run.begun(plan, isAllowed: true).legs[0].health == nil)
+    }
+
+    @Test func aSwitchIsKeptAsTheWordsGoOnAndNotForAnotherGoal() {
+        let draft = draft("Run 3 times a week")
+        draft.pick(health: false)
+        draft.text = "Run 3 times a week outside"
+        draft.look()
+        #expect(draft.picksHealth == false)
+        draft.text = "Swim 3 times a week"
+        draft.look()
+        #expect(draft.picksHealth == nil && draft.step?.health == .swim)
+    }
+
+    /// A weight is read from the scale once that was let to, and a bar never is.
+    @Test func aWeightIsReadFromHealth() {
+        let weight = draft("Lose 20 pounds")
+        #expect(weight.reads(isAllowed: true) == .weight && weight.reads(isAllowed: false) == nil)
+        weight.pick(health: false)
+        #expect(weight.reads(isAllowed: true) == nil)
+        #expect(draft("15% body fat").reads(isAllowed: true) == .fat)
+        for text in ["Bench 225", "Get 10,000 users", "Lift twice a week"] { #expect(draft(text).reads(isAllowed: true) == nil, "\(text)") }
+        // Where Health has it is where it starts from.
+        weight.askNumber(known: 182.4)
+        #expect(weight.asksNumber && weight.known == 182.4 && weight.plan(at: 182.4)?.plan.number?.target == 162.4)
+    }
+
+    @Test(arguments: ["Create five TikToks a week", "Run a half marathon in May", "Read 15 books"])
+    func whatHealthCannotSeeIsYours(_ text: String) { #expect(draft(text).step != nil && draft(text).step?.health == nil) }
+
     // MARK: - For another goal
 
     @Test func theGoalItIsForIsRead() {

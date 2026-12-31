@@ -16,8 +16,8 @@ final class HomeModel {
     private(set) var undoes: String?
     /// The goal just said or made, to be brought into view.
     private(set) var spot: UUID?
-    /// A goal asked for by voice.
-    var wish: String?
+    /// Goals asked for by voice.
+    var wishes: Wishes?
     /// Nothing can be heard here, so it is typed.
     var isTyping = false
 
@@ -161,7 +161,7 @@ final class HomeModel {
 // MARK: - Hearing
 
 extension HomeModel {
-    var isListening: Bool { ear.state == .listening || ear.state == .preparing }
+    var isListening: Bool { ear.isListening }
 
     func listen() {
         guard !isListening else { return ear.stop() }
@@ -169,11 +169,13 @@ extension HomeModel {
         guesses = []
         let climbs = Store.goals().map(\.climb)
         HeardModel.prewarm(climbs)
+        WishModel.prewarm()
         Task {
             guard let said = await ear.listen(vocabulary: Voice.vocabulary(climbs)) else {
                 isTyping = ear.state == .denied || ear.state == .unavailable
                 return
             }
+            Haptics.lift()
             guard !said.isEmpty else { return }
             read(said)
         }
@@ -194,9 +196,9 @@ extension HomeModel {
         if let receipt = outcome.receipt { tell(receipt, after: before) }
         if outcome.askedToUndo {
             say(outcome.takenBack.map { "\($0.isTakingBack ? "Put" : "Took") back \($0.words)" } ?? "Nothing to undo")
-        } else if outcome.receipt == nil, guesses.isEmpty, outcome.wish == nil {
+        } else if outcome.receipt == nil, guesses.isEmpty, outcome.wishes == nil {
             if !outcome.isQuiet { say("Didn\u{2019}t catch that") }
         }
-        wish = outcome.wish
+        wishes = outcome.wishes
     }
 }

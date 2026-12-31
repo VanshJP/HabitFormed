@@ -6,6 +6,7 @@ nonisolated struct Receipt: Codable, Identifiable, Equatable, Sendable {
     struct Mark: Codable, Equatable, Sendable {
         var at: Date
         var value: Double
+        var healthID: UUID?
     }
 
     struct Taken: Codable, Equatable, Sendable {
