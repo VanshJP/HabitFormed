@@ -29,6 +29,6 @@ nonisolated extension Guide {
         let start = (number ?? wish.from).flatMap { $0.isFinite && $0 >= 0 && $0 < 1e11 ? $0 : nil }
         let outline = trail.write(Order(wish: wish, days: days, startingAt: start))
         return Plan(title: wish.title, name: outline.name, summitOn: wish.summitOn, number: outline.number,
-                    asksStart: outline.asksStart && wish.from == nil, legs: legs(outline.legs, days: days, style: outline.style), outline: outline)
+                    asksStart: outline.asksStart && wish.from == nil, legs: legs(outline.legs, days: days, style: outline.style))
     }
 }

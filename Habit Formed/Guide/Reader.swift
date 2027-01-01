@@ -3,7 +3,7 @@ import Foundation
 nonisolated extension Guide {
     static func read(_ text: String, from start: Date, calendar: Calendar = .current) -> Wish {
         // No goal is longer than this, and it keeps every pattern quick.
-        let typed = String(text.prefix(160)).replacingOccurrences(of: "’", with: "'")
+        let typed = atLeast.replacing(in: String(text.prefix(160)).replacingOccurrences(of: "’", with: "'"), with: "")
         let (day, undated) = takeDay(from: filler.replacing(in: typed, with: ""), start: start, calendar: calendar)
         let title = tidy(undated.isEmpty ? typed : undated)
         let words = bare(title)
@@ -21,6 +21,8 @@ nonisolated extension Guide {
         return wish
     }
 
+    /// "≥50" is 50: a goal is always at least that.
+    private static let atLeast = Pattern(#"[≥≤~]\s*|[<>]=?\s*(?=\d)"#)
     /// What dictation leaves in.
     private static let filler = Pattern(#"\b(um+|uh+)\b,?\s*|(?<=\bto |\bin )like\s+"#)
 

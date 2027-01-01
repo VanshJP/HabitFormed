@@ -91,6 +91,7 @@ nonisolated struct HeardParser: Sendable {
                 switch place(clause, on: day, pending: &pending) {
                 case .found(let found): merge(found, into: &heard.entries)
                 case .nothing: break
+                case .unsaid(let id): heard.unsaid.append(id)
                 case .lost: heard.unplaced.append(clause.said)
                 }
             }

@@ -10,8 +10,8 @@ private func read(_ text: String, now: Double? = nil, perWeek: Int? = nil) throw
     try #require(Guide.goal(text, from: start, startingAt: now, perWeek: perWeek))
 }
 
-private func climb(_ plan: Plan, partOf: UUID? = nil, place: Int = 0) -> Climb {
-    Climb(title: plan.title, name: plan.name, startsOn: start, summitOn: plan.summitOn, isUndated: !plan.saysDay, partOf: partOf, place: place, number: plan.number, legs: plan.legs)
+private func climb(_ plan: Plan) -> Climb {
+    Climb(title: plan.title, name: plan.name, startsOn: start, summitOn: plan.summitOn, isUndated: !plan.saysDay, number: plan.number, legs: plan.legs)
 }
 
 /// A new goal is what was typed. Nothing is made up for it.
@@ -106,82 +106,15 @@ private func climb(_ plan: Plan, partOf: UUID? = nil, place: Int = 0) -> Climb {
         #expect(!goal.isReached)
     }
 
-    @Test func itIsAskedForOnceAWeek() throws {
-        let goals = [climb(try read("Get 10,000 users on my app"))]
-        #expect(goals.asks(on: after(6)).isEmpty && goals.asks(on: after(7)).map(\.isNumber) == [true])
-    }
-
     @Test func whatGoesOnNeverEnds() throws {
         var goal = climb(try read("Create 5 TikToks a week"))
         let monday = calendar.dateInterval(of: .weekOfYear, for: after(14))!.start, id = goal.legs[0].id
         #expect(goal.line(on: monday) == "0 of 5 this week")
         // Two in a day are two.
         for i in 0..<2 { goal.steps.append(.init(legID: id, day: monday, at: monday.addingTimeInterval(Double(i)))) }
-        #expect(goal.line(on: monday) == "2 of 5 this week" && goal.dial(on: monday).value == 2)
+        #expect(goal.line(on: monday) == "2 of 5 this week")
         for i in 0..<200 { goal.steps.append(.init(legID: id, day: after(i / 4), at: after(i / 4))) }
         #expect(!goal.isReached && goal.currentLeg != nil)
     }
 
-    // MARK: - One for another
-
-    @Test func aGoalAndWhatIsForItAreOneGroup() throws {
-        let weight = climb(try read("Lose 20 pounds", now: 190), place: 2)
-        let users = climb(try read("Get 10,000 users on my app"), place: 0)
-        let lift = climb(try read("Lift two times a week"), partOf: weight.id, place: 3)
-        let post = climb(try read("Create 5 TikToks a week"), partOf: users.id, place: 1)
-        let sit = climb(try read("Meditate every day"), place: 4)
-        let groups = [users, post, weight, lift, sit].board(on: after(1)).groups
-        // What is weighed is first, and every goal is there once.
-        #expect(groups.map(\.id) == [weight.id, users.id, sit.id])
-        #expect(groups.map { $0.keys.map(\.title) } == [["Lift"], ["Create a TikTok"], ["Meditate"]])
-        // Its name is over every one, so its key says something else.
-        #expect(groups[2].row.standing == "0 of 7 this week" && groups[2].keys.map(\.did) == ["Did it today"])
-        // Without its goal it stands by itself.
-        #expect([lift].board(on: after(1)).groups.map(\.id) == [lift.id])
-    }
-
-    @Test func theThingItselfIsALineUntilItsDay() throws {
-        let race = climb(try read("Run a half marathon in May"))
-        // One press would finish it, so there is none until its last week.
-        func keys(_ day: Date) -> [String] { [race].board(on: day).groups[0].keys.map(\.title) }
-        #expect(keys(after(1)).isEmpty)
-        #expect([race].board(on: after(1)).rows[0].standing == "152 days to go")
-        let near = calendar.date(byAdding: .day, value: -Climb.near, to: race.summitOn)!
-        #expect(keys(calendar.date(byAdding: .day, value: -1, to: near)!).isEmpty)
-        #expect(keys(near) == ["Run a half marathon"] && [race].board(on: near).groups[0].keys[0].did == "Did it")
-        let run = climb(try read("Run 3 times a week"), partOf: race.id, place: 1)
-        #expect([race, run].board(on: after(1)).groups[0].keys.map(\.title) == ["Run"])
-        #expect([race, run].board(on: race.summitOn).groups[0].keys.map(\.title) == ["Run a half marathon", "Run"])
-    }
-
-    /// Nobody said a day, so there is none to wait for or count down to.
-    @Test func withNoDayItIsAKeyAtOnce() throws {
-        let passport = climb(try read("Get my passport"))
-        let group = [passport].board(on: after(1)).groups[0]
-        #expect(passport.isUndated && group.keys.map(\.did) == ["Did it"] && group.row.standing.isEmpty)
-        // It is never asked for: when is theirs to say.
-        #expect([passport].asks(on: after(1)).isEmpty)
-    }
-
-    /// Done early, its key is there to be let out again.
-    @Test func doneEarlyItCanBeTakenBack() throws {
-        var race = climb(try read("Run a half marathon in May"))
-        race.steps = [.init(legID: race.legs[0].id, day: after(1), at: after(1))]
-        race.summitedAt = after(1)
-        #expect([race].board(on: after(1)).groups[0].keys.map(\.isDone) == [true])
-    }
-
-    /// What is done once for another goal is a step, on any day.
-    @Test func aStepDoneOnceIsAlwaysAKey() throws {
-        let climbIt = climb(try read("Climb Mount Rainier in July"))
-        let guide = climb(try read("Book a guide"), partOf: climbIt.id, place: 1)
-        #expect(!guide.isAhead(on: after(1)))
-        #expect([climbIt, guide].board(on: after(1)).groups[0].keys.map(\.title) == ["Book a guide"])
-    }
-
-    @Test func onlySomethingToGetToHasParts() throws {
-        let lift = climb(try read("Lift two times a week")), weight = climb(try read("Weigh 170 lb"))
-        #expect(!lift.canHaveParts && lift.canBePart)
-        #expect(weight.canHaveParts && !weight.canBePart)
-    }
 }

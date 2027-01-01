@@ -458,9 +458,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Habit-Formed-Info.plist";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads your workouts and mindful minutes to check off steps for you, and your weight and body fat to keep a goal up to date.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads your workouts, steps, sleep, exercise, mindful minutes, calories and what you ate to check off habits and fill in your report, and your weight, body fat and VO2 max to keep a goal up to date.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes to it.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "So you can say what you did, and what you want.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "So you can say what you did instead of typing it.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves a card to Photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -495,9 +495,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Habit-Formed-Info.plist";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads your workouts and mindful minutes to check off steps for you, and your weight and body fat to keep a goal up to date.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Habit Formed reads your workouts, steps, sleep, exercise, mindful minutes, calories and what you ate to check off habits and fill in your report, and your weight, body fat and VO2 max to keep a goal up to date.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Habit Formed only reads from Apple Health. It never writes to it.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "So you can say what you did, and what you want.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "So you can say what you did instead of typing it.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Habit Formed saves a card to Photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -524,7 +524,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = "Habit Formed Widget/Habit_Formed_Widget.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
@@ -557,7 +556,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = "Habit Formed Widget/Habit_Formed_Widget.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;

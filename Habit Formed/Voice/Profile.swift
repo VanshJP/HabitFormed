@@ -30,6 +30,12 @@ nonisolated struct Profile: Sendable {
             add(words, stem: isNow ? 4 : 2, tag: isNow ? 4 : 2)
             if let health = leg.health { tags[Lexicon.tag(of: health)] = max(tags[Lexicon.tag(of: health)] ?? 0, isNow ? 4 : 2) }
         }
+        if let rule = climb.workouts {
+            // Above a goal that only has the sport in its name: "played pickleball" is
+            // the habit, and "entered a pickleball tournament" the goal.
+            let words = rule.spoken.flatMap(Words.of)
+            add(words, stem: 7, tag: 6)
+        }
         if Self.abstains.matches(climb.title.lowercased()) {
             vices = Set(title.map(\.stem)).subtracting(Lexicon.stops)
                 .subtracting(["quit", "stop", "less", "cut", "drink", "free", "giv", "avoid", "without", "off", "be"])

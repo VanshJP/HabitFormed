@@ -1,33 +1,6 @@
 import Foundation
 
 nonisolated extension Guide {
-    /// Something useful for anything at all.
-    static func plainDrafts(for wish: Wish) -> Outline {
-        let words = wish.words
-        func says(_ pattern: String) -> Bool { Pattern(pattern).matches(words) }
-        let legs: [Draft]
-        if isWithout(words) {
-            let thing = words.replacingOccurrences(of: #"^(stop|quit|no more|no|less|give up|cut out|avoid) "#, with: "", options: .regularExpression)
-                .replacingOccurrences(of: "my ", with: "")
-            // "Interrupting people" can lose whom; other phrases cannot be cut.
-            let title = [thing, thing.replacingOccurrences(of: #" (people|others)$"#, with: "", options: .regularExpression)]
-                .map { Climb.without + $0 }.first { $0.count <= 29 } ?? "A day without giving in"
-            legs = [.once("Pick what to do instead"),
-                    .often(title, 60, wish.perWeek ?? (words.hasPrefix("less ") ? 4 : 7))]
-            return Outline(name: shortName(wish.title), style: .fills, legs: legs)
-        }
-        if let amount = wish.amount, isStanding(amount.unit) {
-            legs = [.once("Write where you are now"), .often("Spend 30 minutes on it", 60, wish.perWeek ?? 3)]
-        } else if says(#"\b(fix|build|make|finish|repair|restore|set ?up|plan|clean|sort)\b"#) {
-            legs = [.once("List what needs doing", "Circle the smallest one"),
-                    .often("Work on it for 30 minutes", 30, wish.perWeek ?? 2, "Stop at a clean place")]
-        } else {
-            legs = [.once("Say what done looks like", "One sentence is enough"),
-                    .often("Spend 20 minutes on it", 60, wish.perWeek ?? 3, "Same days each week helps")]
-        }
-        return Outline(name: shortName(wish.title), style: says(#"\b(finish|fix|build|make|repair|restore|clean|sort)\b"#) ? .ends : .fills, legs: legs)
-    }
-
     /// A unit something can stand at. "2 hours" or "500 words" is one sitting.
     static func isStanding(_ unit: String) -> Bool { !["", "hours", "minutes", "words", "pages"].contains(unit) }
 

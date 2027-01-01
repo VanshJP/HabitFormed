@@ -2,9 +2,10 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct Habit_Formed_WidgetBundle: WidgetBundle {
+struct HabitFormedWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
+        TimerActivity()
         ListenControl()
     }
 }

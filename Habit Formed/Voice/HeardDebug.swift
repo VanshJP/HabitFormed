@@ -15,7 +15,8 @@ enum HeardDebug {
         let lines = (outcome.receipt ?? outcome.takenBack)?.changes.map { "\($0.line) (\($0.left))" } ?? []
         log.notice("Said: \(said, privacy: .public)")
         log.notice("\(outcome.takenBack == nil ? "Logged" : "Taken back", privacy: .public): \(lines.joined(separator: "; "), privacy: .public)")
-        log.notice("Wish: \(outcome.wishes.map { $0.goals.joined(separator: " | ") + ($0.areForFirst ? " (for the first)" : "") } ?? "-", privacy: .public) Unplaced: \(outcome.unplaced.joined(separator: "; "), privacy: .public)")
+        log.notice("Asked: \(outcome.guesses.map { "\(Voice.climb($0.goalID)?.title ?? "") (\($0.yes(Voice.climb($0.goalID))))" }.joined(separator: "; "), privacy: .public)")
+        log.notice("Wish: \(outcome.wishes?.goals.joined(separator: " | ") ?? "-", privacy: .public) Already: \(outcome.already.joined(separator: ", "), privacy: .public) Unplaced: \(outcome.unplaced.joined(separator: "; "), privacy: .public)\(outcome.noNumber.map { " " + $0 } ?? "", privacy: .public)")
     }
 
     static func run() {
@@ -27,7 +28,7 @@ enum HeardDebug {
             var said = typed
             if let file {
                 let ear = Ear()
-                said = await ear.listen(file: URL(filePath: file), vocabulary: Voice.vocabulary(Store.goals().map(\.climb)))
+                said = await ear.listen(file: URL(filePath: file), vocabulary: Voice.vocabulary(Voice.climbs()))
                 log.notice("Heard: \(said ?? "nothing, \(ear.state)", privacy: .public)")
             }
             guard let said, !said.isEmpty else { return }

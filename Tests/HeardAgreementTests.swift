@@ -40,6 +40,19 @@ struct HeardAgreementTests {
         #expect(Self.read("went for a run", [Self.item(0, HeardFixtures.weight)]) == ["-", "half weight"])
     }
 
+    /// Said in its own words it is that step, though something else is close to it.
+    @Test func whatIsSaidByItsNameIsIt() {
+        let books = HeardFixtures.goal("Read 20 books", "Books", 0, unit: "books", target: 20, [HeardFixtures.leg("Finish a book", 20, 0, adds: 1)])
+        let read = HeardFixtures.goal("Read", "Read", 1, [HeardFixtures.leg("Read", 300, 7)])
+        func heard(_ said: String, _ happened: ModelItem.Happened = .did) -> [[UUID]] {
+            let parser = HeardParser([books, read], date: HeardFixtures.today, calendar: HeardFixtures.calendar)
+            let heard = Agreement.of(parser.read(said), [Self.item(0, read, happened)], parser, said)
+            return [heard.entries.map(\.goalID), heard.guesses.map(\.goalID)]
+        }
+        #expect(heard("finished a book") == [[books.id], []])
+        #expect(heard("finished a book", .planned) == [[], [books.id]], "and still only when it was done")
+    }
+
     @Test func aGoalHeardAsNotDoneIsAsked() {
         #expect(Self.read("went for a run", [Self.item(0, HeardFixtures.half, .planned)]) == ["-", "half"])
     }
@@ -79,6 +92,9 @@ struct HeardAgreementTests {
         #expect(yes(.step(legID: leg, count: 1, amount: nil), HeardFixtures.half, "ran the other day") == "Log it for today")
         #expect(yes(.step(legID: leg, count: 2, amount: nil), HeardFixtures.half) == "Log 2")
         #expect(yes(.step(legID: leg, count: 1, amount: 100), HeardFixtures.savings) == "Log $100")
+        #expect(yes(.step(legID: leg, count: 1, amount: 1), HeardFixtures.savings) == "Log $1")
+        #expect(yes(.step(legID: leg, count: 1, amount: 1), HeardFixtures.books) == "Log it")
+        #expect(yes(.step(legID: leg, count: 1, amount: 3), HeardFixtures.books) == "Log 3 books")
         #expect(yes(.step(legID: leg, count: 1, amount: -200), HeardFixtures.savings) == "Take out $200")
     }
 

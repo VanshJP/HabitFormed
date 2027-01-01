@@ -5,6 +5,8 @@ nonisolated extension HeardParser {
         case found([Heard.Entry])
         /// Understood, and there is nothing to write.
         case nothing
+        /// It rose or fell, and nobody has said from where.
+        case unsaid(UUID)
         case lost
     }
 
@@ -86,7 +88,9 @@ nonisolated extension HeardParser {
     }
 
     func changed(_ goal: Profile, _ delta: Double, _ clause: Clause, _ day: Date) -> Placed {
-        .found([reading(max(0, goal.climb.numberNow + delta), goal, clause, day, change: delta)])
+        // What is counted up from nothing can begin with what was added to it.
+        if goal.climb.isUnsaid, delta < 0 || goal.climb.number?.start != 0 { return .unsaid(goal.climb.id) }
+        return .found([reading(max(0, goal.climb.numberNow + delta), goal, clause, day, change: delta)])
     }
 
     func reading(_ value: Double, _ goal: Profile, _ clause: Clause, _ day: Date, change: Double? = nil) -> Heard.Entry {

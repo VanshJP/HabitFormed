@@ -3,276 +3,227 @@ import SwiftData
 import Testing
 @testable import Habit_Formed
 
-/// What is written can be taken back, and only that.
-@MainActor @Suite(.serialized) struct LogbookTests {
-    private let today = Calendar.current.startOfDay(for: .now)
+extension StoredTests {
+    /// What is written can be taken back, and only that.
+    @MainActor @Suite(.serialized) struct LogbookTests {
+        init() { Stores.clear() }
 
-    /// A goal in the app's own store, which is in memory while testing.
-    private func goal(_ legs: [Climb.Leg], number: Climb.Number? = nil) throws -> Goal {
-        let isInMemory = Store.container.configurations.allSatisfy { $0.isStoredInMemoryOnly }
-        try #require(isInMemory)
-        let goal = Goal(title: "Weigh 170 lb", name: "170 lb", startsOn: today.addingTimeInterval(-10 * 86_400), summitOn: today.addingTimeInterval(200 * 86_400))
-        Store.context.insert(goal)
-        if let number { (goal.hasNumber, goal.unit, goal.numberStart, goal.numberTarget) = (true, number.unit, number.start, number.target) }
-        for (i, value) in legs.enumerated() {
-            let leg = Leg(value, order: i)
-            Store.context.insert(leg)
-            leg.goal = goal
+        private let today = Calendar.current.startOfDay(for: .now)
+        private var yesterday: Date { today.previousDayStart }
+
+        private func goal(_ legs: [Climb.Leg], number: Climb.Number? = nil) throws -> Goal {
+            let isInMemory = Store.container.configurations.allSatisfy { $0.isStoredInMemoryOnly } && HabitStore.container.configurations.allSatisfy { $0.isStoredInMemoryOnly }
+            try #require(isInMemory)
+            let goal = Goal(title: "Weigh 170 lb", name: "170 lb", startsOn: today.addingTimeInterval(-10 * 86_400), summitOn: today.addingTimeInterval(200 * 86_400))
+            Store.context.insert(goal)
+            if let number { (goal.hasNumber, goal.unit, goal.numberStart, goal.numberTarget) = (true, number.unit, number.start, number.target) }
+            for (i, value) in legs.enumerated() {
+                let leg = Leg(value, order: i)
+                Store.context.insert(leg)
+                leg.goal = goal
+            }
+            return goal
         }
-        return goal
-    }
 
-    private func log(_ goal: Goal, _ what: Heard.What) -> Receipt? { Logbook.apply([.init(goalID: goal.id, what: what, words: "", day: today)]) }
+        private func log(_ goal: Goal, _ what: Heard.What) -> Receipt? { Logbook.apply([.init(goalID: goal.id, what: what, words: "", day: today)]) }
 
-    private let walk = Climb.Leg(title: "Walk for 30 minutes", times: 60, perWeek: 5, gate: 170)
-    private let shoes = Climb.Leg(title: "Buy shoes")
+        private let walk = Climb.Leg(title: "Walk for 30 minutes", times: 60, perWeek: 5, gate: 170)
 
-    /// Check the step, set the weight, tap the step again: the weight stays.
-    @Test func aSecondTapTakesOnlyItsOwnStep() throws {
-        let goal = try goal([walk], number: .init(unit: "lb", start: 188, target: 170))
-        #expect(log(goal, .step(legID: walk.id, count: 1, amount: nil)) != nil)
-        #expect(log(goal, .reading(181)) != nil)
-        #expect(Logbook.uncheck(goal.id, leg: walk.id))
-        #expect(goal.climb.steps.isEmpty)
-        #expect(goal.climb.numberNow == 181)
-        // Undo goes on to what is still there, not to the step again.
-        #expect(Logbook.takeBack(goal.id)?.changes.first?.written?.value == 181)
-        #expect(goal.climb.readings.isEmpty)
-        #expect(Logbook.takeBack(goal.id) == nil)
-    }
+        // MARK: - Habits
 
-    @Test func oneOfThreeSaid() throws {
-        let goal = try goal([walk])
-        #expect(log(goal, .step(legID: walk.id, count: 3, amount: nil)) != nil)
-        #expect(Logbook.uncheck(goal.id, leg: walk.id))
-        #expect(goal.climb.steps.count == 2)
-        #expect(Logbook.takeBack(goal.id) != nil)
-        #expect(goal.climb.steps.isEmpty)
-    }
-
-    /// A day's key speaks for steps that come round, never for a one-off.
-    @Test func aKeyLeavesTheOneOffAlone() throws {
-        let old = Climb.Leg(title: "Run 2 miles", times: 9, perWeek: 3)
-        let goal = try goal([shoes, old, walk])
-        #expect(log(goal, .step(legID: old.id, count: 1, amount: nil)) != nil)
-        #expect(log(goal, .step(legID: shoes.id, count: 1, amount: nil)) != nil)
-        #expect(Logbook.uncheck(goal.id, leg: walk.id))
-        #expect(goal.climb.steps.map(\.legID) == [shoes.id])
-        #expect(!Logbook.uncheck(goal.id, leg: walk.id))
-    }
-
-    /// Apple Health does not put back what Undo took.
-    @Test func healthLeavesAnUndoneDayAlone() throws {
-        let goal = try goal([walk])
-        let receipt = try #require(log(goal, .step(legID: walk.id, count: 1, amount: nil)))
-        #expect(Logbook.undo(receipt.id))
-        #expect(TakenBack.all.contains(TakenBack.mark(goal.id, .now)))
-    }
-
-    /// Given at Home, it is saved at once, once a day, and Undo takes it back.
-    @Test func aWeightIsSavedAsItIsGiven() throws {
-        let home = HomeModel()
-        let goal = try goal([walk], number: .init(unit: "lb", start: 188, target: 170))
-        func ask() throws -> Ask {
-            let asks = [goal.climb].board(on: .now).rows.first?.asks ?? []
-            return try #require(asks.first { $0.isNumber })
+        /// What the rules alone hear, and write.
+        private func say(_ words: String) -> (receipt: Receipt?, heard: Heard) {
+            let heard = HeardParser(Voice.climbs()).read(words)
+            return (Logbook.apply(heard.entries), heard)
         }
-        home.give(try ask(), 181)
-        home.give(try ask(), 181.6)
-        #expect(goal.climb.readings.map(\.value) == [181.6])
-        #expect(try ask().isDone)
-        #expect(home.undoes == "Weight 181 to 181.6")
-        home.undo()
-        #expect(goal.climb.numberNow == 181)
-        #expect(home.undoes == nil)
-    }
 
-    /// A step checked off in a plan has its Undo too, and one taken back leaves
-    /// none behind, or it would take back something else.
-    @Test func aStepOfAPlanHasItsUndo() throws {
-        let home = HomeModel()
-        let goal = try goal([walk, shoes])
-        home.check(shoes, of: goal.climb, isDone: false)
-        #expect(home.undoes == "Buy shoes")
-        #expect(goal.climb.steps.map(\.legID) == [shoes.id])
-        home.check(shoes, of: goal.climb, isDone: true)
-        #expect(home.undoes == nil)
-        #expect(goal.climb.steps.isEmpty)
-    }
+        @Test func aHabitIsLoggedBySayingIt() throws {
+            let floss = Stores.habit("Floss", .weekly, 2), lift = Stores.habit("Lift", .weekly, 3), read = Stores.habit("Read")
+            let receipt = try #require(say("I flossed and lifted").receipt)
+            #expect(floss.isCompletedToday && lift.isCompletedToday && !read.isCompletedToday)
+            #expect(receipt.words == "Floss, Lift" && receipt.changes[0].left == "1 of 2 this week")
+            #expect(Logbook.undo(receipt.id))
+            #expect(!floss.isCompletedToday && !lift.isCompletedToday)
+            #expect(!Logbook.undo(receipt.id))
+        }
 
-    /// What went on another day says which, or it would look as if it had not
-    /// been written.
-    @Test func theNoteNamesAnotherDay() throws {
-        let goal = try goal([walk], number: .init(unit: "lb", start: 188, target: 170))
-        let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: today))
-        #expect(log(goal, .reading(181.8))?.words == "Weight 188 to 181.8")
-        #expect(log(goal, .reading(181.8))?.words == "Weight 181.8")
-        let step = Heard.What.step(legID: walk.id, count: 1, amount: nil)
-        func entry(_ what: Heard.What) -> Heard.Entry { .init(goalID: goal.id, what: what, words: "", day: yesterday) }
-        #expect(Logbook.apply([entry(.reading(182.4))])?.words == "Yesterday: Weight 182.4")
-        #expect(Logbook.apply([entry(step), entry(.reading(182.2))])?.words == "Yesterday: Walk for 30 minutes, Weight")
-        #expect(goal.climb.numberNow == 181.8)
-    }
+        /// A yes belongs to the sentence it was asked about.
+        @Test func oneUndoForAWholeSentence() throws {
+            let floss = Stores.habit("Floss", .weekly, 2), read = Stores.habit("Read")
+            let first = try #require(say("I flossed").receipt)
+            let both = try #require(Logbook.apply(HeardParser(Voice.climbs()).read("I read").entries, joining: first.id))
+            #expect(both.id == first.id && both.words == "Floss, Read" && floss.isCompletedToday && read.isCompletedToday)
+            #expect(Logbook.undo(both.id))
+            #expect(!floss.isCompletedToday && !read.isCompletedToday)
+            let later = try #require(Logbook.apply(HeardParser(Voice.climbs()).read("I read").entries, joining: first.id))
+            #expect(later.id != first.id && later.words == "Read", "what was taken back stays so")
+        }
 
-    /// Given over what the scale said, Undo has it as the scale said again.
-    @Test func undoneItIsFromHealthAgain() throws {
-        let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170)), id = UUID()
-        goal.record(181.4, at: today, healthID: id)
-        let receipt = try #require(log(goal, .reading(180)))
-        #expect(goal.climb.readings.map(\.value) == [180] && goal.climb.readings[0].healthID == nil)
-        #expect(Logbook.undo(receipt.id))
-        #expect(goal.climb.readings == [.init(at: today, value: 181.4, healthID: id)])
-    }
+        /// The rows of a day's report are what it counts.
+        @Test func aReportHasWhatTheDayAskedFor() {
+            _ = Stores.habit("Floss", .weekly, 2)
+            let read = Stores.habit("Read")
+            _ = Stores.habit("Walk")
+            _ = read.log(on: today, in: HabitStore.context)
+            let report = DailyReportBuilder.build(habits: HabitStore.habits(), day: today, options: ReportOptions(), name: "", health: DayHealthMetrics())
+            #expect(Set(report.items.map(\.title)) == ["Read", "Walk"] && report.verdict == "1 of 2 done")
+        }
 
-    /// A weigh-in deleted in Health was a mistake, and so was reaching it.
-    @Test func whatHealthDeletedGoes() throws {
-        let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170)), id = UUID()
-        goal.record(181, at: today.addingTimeInterval(-86_400))
-        goal.record(169.8, at: today, healthID: id)
-        #expect(goal.summitedAt != nil)
-        goal.forget([id])
-        #expect(goal.summitedAt == nil && goal.climb.numberNow == 181)
-    }
+        /// The widget has a weekly habit until its week is done, and it makes no day unfinished.
+        @Test func theWidgetHasWhatCanStillBeLogged() {
+            let floss = Stores.habit("Floss", .weekly, 1), read = Stores.habit("Read")
+            func page() -> WidgetSnapshot.Page { WidgetSync.makeSnapshot(habits: HabitStore.habits(), today: today).today }
+            #expect(page().items.map(\.title) == ["Read", "Floss"] && page().expected == 1)
+            _ = read.log(on: today, in: HabitStore.context)
+            #expect(page().isPerfect && page().items.contains { $0.title == "Floss" && !$0.isDone })
+            _ = floss.log(on: today, in: HabitStore.context)
+            #expect(page().items.allSatisfy { $0.isDone })
+        }
 
-    /// Named for a bar, it is no longer read from what you weigh.
-    @Test func aNewNameMayBeAnotherNumber() throws {
-        let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170))
-        goal.health = .weight
-        goal.rename("Weigh 165")
-        #expect(goal.health == .weight && goal.numberTarget == 165)
-        goal.rename("Bench 225")
-        #expect(goal.health == nil)
-    }
+        /// A quick second press lands on what was there for it.
+        @Test func whatIsLoggedStaysWhereItIsInTheWidget() {
+            let habits = ["A", "B", "C", "D"].map { Stores.habit($0) }
+            func three() -> [String] { WidgetSync.makeSnapshot(habits: HabitStore.habits(), today: today).today.three.map(\.title) }
+            for habit in habits.prefix(2) {
+                _ = habit.log(on: today, in: HabitStore.context)
+                #expect(three() == ["A", "B", "C"])
+            }
+            _ = habits[2].log(on: today, in: HabitStore.context)
+            #expect(three() == ["D"])
+            _ = habits[3].log(on: today, in: HabitStore.context)
+            #expect(three() == ["D"])
+        }
 
-    // MARK: - Turned by hand
+        @Test func forAnotherDay() throws {
+            let floss = Stores.habit("Floss", .weekly, 2)
+            let receipt = try #require(say("flossed yesterday").receipt)
+            #expect(floss.isCompleted(on: yesterday) && !floss.isCompletedToday && receipt.words == "Yesterday: Floss")
+        }
 
-    private let lift = Climb.Leg(title: "Lift", times: 0, perWeek: 3)
+        /// A habit holds one log a day, so saying it again writes nothing.
+        @Test func onceADay() {
+            let read = Stores.habit("Read")
+            let (first, heard) = say("I read")
+            #expect(first != nil && heard.entries.allSatisfy(Logbook.isLogged))
+            #expect(say("I read").receipt == nil && read.completions?.count == 1)
+        }
 
-    private func done(_ goal: Goal, _ leg: Climb.Leg) -> Double { goal.climb.dial(for: .step(leg), on: .now).value }
+        /// One slid by hand since is not the one that was said.
+        @Test func undoLeavesWhatWasDoneByHandSince() throws {
+            let read = Stores.habit("Read")
+            let receipt = try #require(say("I read").receipt)
+            read.removeLog(on: today, in: HabitStore.context)
+            read.log(on: today, at: .now.addingTimeInterval(5), in: HabitStore.context)
+            Logbook.undo(receipt.id)
+            #expect(read.isCompletedToday)
+        }
 
-    /// Three at once are one act, and one Undo.
-    @Test func turnedUpByThree() throws {
-        let goal = try goal([lift])
-        let receipt = try #require(Logbook.turn(goal.id, leg: lift.id, by: 3))
-        #expect(done(goal, lift) == 3 && goal.climb.steps.allSatisfy { $0.day == today })
-        #expect(receipt.words == "Lift, 3 times" && !receipt.isTakingBack)
-        #expect(Logbook.takeBack() != nil)
-        #expect(goal.climb.steps.isEmpty)
-    }
+        @Test func takeBackTheLastThing() {
+            let floss = Stores.habit("Floss"), read = Stores.habit("Read")
+            #expect(say("flossed").receipt != nil && say("I read").receipt != nil)
+            #expect(Logbook.takeBack(floss.id) != nil)
+            #expect(!floss.isCompletedToday && read.isCompletedToday)
+            #expect(Logbook.takeBack() != nil && !read.isCompletedToday)
+            #expect(Logbook.takeBack() == nil)
+            // Slid, and not said.
+            floss.log(on: today, in: HabitStore.context)
+            #expect(Logbook.takeBack(floss.id) != nil && !floss.isCompletedToday)
+        }
 
-    /// Down takes the last ones first, whatever day they are of, and Undo puts
-    /// back the very same.
-    @Test func turnedDownAndUndone() throws {
-        let goal = try goal([lift])
-        let start = try #require(Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start)
-        for hour in 1...3 { goal.check(lift.id, on: start, at: start.addingTimeInterval(Double(hour) * 60), fromHealth: hour == 1) }
-        let before = goal.climb.steps
-        let receipt = try #require(Logbook.turn(goal.id, leg: lift.id, by: -2))
-        #expect(goal.climb.steps == Array(before.prefix(1)))
-        #expect(receipt.words == "Lift, twice" && receipt.isTakingBack)
-        #expect(Logbook.takeBack()?.isTakingBack == true)
-        #expect(goal.climb.steps == before && (goal.steps ?? []).count(where: \.fromHealth) == 1)
-        // No further than there is.
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: -9)?.changes[0].gone?.count == 3)
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: -1) == nil)
-    }
+        /// Reading tonight is the habit. Finishing a book is the goal.
+        @Test func aHabitAndAGoalOfTheSameName() throws {
+            Preload.fill()
+            let read = Stores.habit("Read"), books = try #require(Store.goals().first { $0.title == "Read 20 books" })
+            #expect(say("I read tonight").receipt != nil)
+            #expect(read.isCompletedToday && books.climb.steps.isEmpty)
+            #expect(say("finished a book").receipt != nil)
+            #expect(books.climb.numberNow == 1 && read.completions?.count == 1)
+        }
 
-    /// Down and straight up again leaves every step on the day it was done.
-    @Test func turnedDownAndUpAgain() throws {
-        let goal = try goal([lift])
-        let start = try #require(Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start)
-        for hour in 1...3 { goal.check(lift.id, on: start, at: start.addingTimeInterval(Double(hour) * 60)) }
-        let before = goal.climb.steps
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: -2) != nil)
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: 1) == nil)
-        #expect(goal.climb.steps == Array(before.prefix(2)))
-        // One more than there were is today's.
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: 2)?.changes[0].steps.count == 1)
-        #expect(goal.climb.steps.count == 4 && Array(goal.climb.steps.prefix(3)) == before)
-        #expect(goal.climb.steps.last?.day == today)
-    }
+        @Test func goalsAreSaidToo() throws {
+            Preload.fill()
+            func goal(_ title: String) throws -> Climb { try #require(Store.goals().first { $0.title == title }).climb }
+            #expect(say("benched 190").receipt != nil)
+            #expect(try goal("Bench 225 lb").numberNow == 190)
+            #expect(say("went to a comedy show").receipt != nil)
+            #expect(try goal("Go to a comedy show").isSummited)
+            #expect(say("flossed and tried a new restaurant").receipt?.changes.count == 2)
+        }
 
-    /// The same with the keys, one at a time.
-    @Test func pressedDownTwiceAndUpTwice() throws {
-        let goal = try goal([lift])
-        let start = try #require(Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start)
-        for hour in 1...3 { goal.check(lift.id, on: start, at: start.addingTimeInterval(Double(hour) * 60)) }
-        let before = goal.climb.steps
-        for by in [-1, -1, 1, 1] { _ = Logbook.turn(goal.id, leg: lift.id, by: by) }
-        #expect(goal.climb.steps == before)
-        for by in [-1, -1, 2] { _ = Logbook.turn(goal.id, leg: lift.id, by: by) }
-        #expect(goal.climb.steps == before)
-    }
+        /// Apple Health logs these, and nobody has to.
+        @Test func whatHealthKeepsIsNotSaid() {
+            Preload.fill()
+            Stores.habit("10k steps", source: .steps)
+            let titles = Voice.climbs().map(\.title)
+            #expect(titles.contains("Floss") && !titles.contains("10k steps"))
+        }
 
-    /// Nine books said and none of them steps: turned down, it is eight.
-    @Test func aTotalThatWasGivenIsGivenAgain() throws {
-        let book = Climb.Leg(title: "Finish a book", times: 24, perWeek: 1, gate: 24, adds: 1, everyDays: 14)
-        let goal = try goal([book], number: .init(unit: "books", start: 0, target: 24))
-        #expect(log(goal, .reading(9)) != nil)
-        #expect(Logbook.turn(goal.id, leg: book.id, by: 1)?.words == "Finish a book")
-        #expect(goal.climb.numberNow == 10)
-        #expect(Logbook.turn(goal.id, leg: book.id, by: -1)?.isTakingBack == true)
-        #expect(goal.climb.numberNow == 9)
-        #expect(Logbook.turn(goal.id, leg: book.id, by: -1)?.isTakingBack == false)
-        #expect(goal.climb.numberNow == 8)
-        #expect(Logbook.takeBack() != nil)
-        #expect(goal.climb.numberNow == 9)
-        // Down past today's: its step goes too, and Undo brings all of it back.
-        _ = Logbook.turn(goal.id, leg: book.id, by: 1)
-        let steps = goal.climb.steps
-        #expect(goal.climb.numberNow == 10 && steps.count == 1)
-        #expect(Logbook.turn(goal.id, leg: book.id, by: -3)?.words == "Books 10 to 7")
-        #expect(goal.climb.numberNow == 7 && goal.climb.steps.isEmpty)
-        #expect(Logbook.takeBack() != nil)
-        #expect(goal.climb.numberNow == 10 && goal.climb.steps == steps)
-    }
+        // MARK: - Goals
 
-    /// $1,200 was not twelve steps of $100, so it is never taken apart.
-    @Test func anotherAmountIsNotTakenApart() throws {
-        let save = Climb.Leg(title: "Move $100 to savings", times: 50, perWeek: 1, gate: 5_000, adds: 100)
-        let goal = try goal([save], number: .init(unit: "$", start: 0, target: 5_000))
-        #expect(log(goal, .step(legID: save.id, count: 1, amount: 1_200))?.words == "Saved $0 to $1,200")
-        #expect(Logbook.turn(goal.id, leg: save.id, by: 1)?.words == "Move $100 to savings")
-        #expect(Logbook.turn(goal.id, leg: save.id, by: -2) != nil)
-        #expect(goal.climb.numberNow == 1_100 && goal.climb.steps.map(\.adds) == [1_200])
-        #expect(Logbook.takeBack() != nil)
-        #expect(goal.climb.numberNow == 1_300)
-    }
+        /// Press the step, set the weight, press again: the weight stays.
+        @Test func aSecondTapTakesOnlyItsOwnStep() throws {
+            let goal = try goal([walk], number: .init(unit: "lb", start: 188, target: 170))
+            #expect(log(goal, .step(legID: walk.id, count: 1, amount: nil)) != nil)
+            #expect(log(goal, .reading(181)) != nil)
+            Logbook.uncheck(goal.id, leg: walk.id)
+            #expect(goal.climb.steps.isEmpty)
+            #expect(goal.climb.numberNow == 181)
+            // Undo goes on to what is still there, not to the step again.
+            #expect(Logbook.takeBack(goal.id)?.changes.first?.written?.value == 181)
+            #expect(goal.climb.readings.isEmpty)
+            #expect(Logbook.takeBack(goal.id) == nil)
+        }
 
-    /// However many it was turned by, it is one act, and one Undo takes it back.
-    @Test func aLongTurnIsTakenBackWhole() throws {
-        let book = Climb.Leg(title: "Finish a book", times: 24, perWeek: 1, gate: 24, adds: 1, everyDays: 14)
-        let read = try goal([book], number: .init(unit: "books", start: 0, target: 24))
-        #expect(log(read, .reading(9)) != nil)
-        #expect(read.climb.dial(for: .step(book), on: .now).room == 15)
-        #expect(Logbook.turn(read.id, leg: book.id, by: 20) != nil)
-        #expect(read.climb.numberNow == 29 && read.summitedAt != nil)
-        #expect(Logbook.takeBack() != nil)
-        #expect(read.climb.numberNow == 9 && read.summitedAt == nil)
+        @Test func oneOfThreeSaid() throws {
+            let goal = try goal([walk])
+            #expect(log(goal, .step(legID: walk.id, count: 3, amount: nil)) != nil)
+            Logbook.uncheck(goal.id, leg: walk.id)
+            #expect(goal.climb.steps.count == 2)
+            #expect(Logbook.takeBack(goal.id) != nil)
+            #expect(goal.climb.steps.isEmpty)
+        }
 
-        let short = Climb.Leg(title: "Run 2 miles", times: 4, perWeek: 3), long = Climb.Leg(title: "Run 4 miles", times: 6, perWeek: 3)
-        let run = try goal([short, long])
-        #expect(run.climb.dial(for: .step(short), on: .now).room == 4)
-        #expect(Logbook.turn(run.id, leg: short.id, by: 7) != nil)
-        #expect(run.climb.currentLeg?.id == long.id && run.climb.steps.count == 7)
-        #expect(Logbook.takeBack() != nil)
-        #expect(run.climb.steps.isEmpty)
-    }
+        /// What went on another day says which, or it would look as if it had not
+        /// been written.
+        @Test func theNoteNamesAnotherDay() throws {
+            let goal = try goal([walk], number: .init(unit: "lb", start: 188, target: 170))
+            #expect(log(goal, .reading(181.8))?.words == "Weight 188 to 181.8")
+            #expect(log(goal, .reading(181.8))?.words == "Weight 181.8")
+            let step = Heard.What.step(legID: walk.id, count: 1, amount: nil)
+            func entry(_ what: Heard.What) -> Heard.Entry { .init(goalID: goal.id, what: what, words: "", day: yesterday) }
+            #expect(Logbook.apply([entry(.reading(182.4))])?.words == "Yesterday: Weight 182.4")
+            #expect(Logbook.apply([entry(step), entry(.reading(182.2))])?.words == "Yesterday: Walk for 30 minutes, Weight")
+            #expect(goal.climb.numberNow == 181.8)
+        }
 
-    /// A week has no most: a fourth time in it is a fourth time.
-    @Test func aWeekHasNoEnd() throws {
-        let goal = try goal([lift])
-        #expect(goal.climb.dial(for: .step(lift), on: .now).room == nil)
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: 5) != nil)
-        #expect(done(goal, lift) == 5)
-    }
+        /// Given over what the scale said, Undo has it as the scale said again.
+        @Test func undoneItIsFromHealthAgain() throws {
+            let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170)), id = UUID()
+            goal.record(181.4, at: today, healthID: id)
+            let receipt = try #require(log(goal, .reading(180)))
+            #expect(goal.climb.readings.map(\.value) == [180] && goal.climb.readings[0].healthID == nil)
+            #expect(Logbook.undo(receipt.id))
+            #expect(goal.climb.readings == [.init(at: today, value: 181.4, healthID: id)])
+        }
 
-    /// "Take back the run" is never answered by putting one back.
-    @Test func takingBackAGoalNeverAdds() throws {
-        let goal = try goal([lift])
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: 2) != nil)
-        #expect(Logbook.turn(goal.id, leg: lift.id, by: -1) != nil)
-        #expect(Logbook.takeBack(goal.id)?.isTakingBack == false)
-        #expect(goal.climb.steps.isEmpty)
+        /// A weigh-in deleted in Health was a mistake, and so was reaching it.
+        @Test func whatHealthDeletedGoes() throws {
+            let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170)), id = UUID()
+            goal.record(181, at: today.addingTimeInterval(-86_400))
+            goal.record(169.8, at: today, healthID: id)
+            #expect(goal.summitedAt != nil)
+            goal.forget([id])
+            #expect(goal.summitedAt == nil && goal.climb.numberNow == 181)
+        }
+
+        /// Named for a bar, it is no longer read from what you weigh.
+        @Test func aNewNameMayBeAnotherNumber() throws {
+            let goal = try goal([], number: .init(unit: "lb", start: 188, target: 170))
+            goal.health = .weight
+            goal.rename("Weigh 165")
+            #expect(goal.health == .weight && goal.numberTarget == 165)
+            goal.rename("Bench 225")
+            #expect(goal.health == nil)
+        }
     }
 }

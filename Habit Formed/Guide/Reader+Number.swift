@@ -14,7 +14,7 @@ nonisolated extension Guide {
         return match[6].isEmpty ? 1 : 2
     }
 
-    private static let wholeMonth = Pattern(#"\b(no|dry|sober) [a-z]+ month\b|\b(a|one) month (of no|without)\b"#)
+    private static let wholeMonth = Pattern(#"\b(no|dry|sober) [a-z]+ month\b|\b(a|1|one) month (of no|without)\b"#)
     private static let challenge = Pattern(#"\b(\d{1,3}) ?days? (?:of|without|no|straight|in a row|challenge|sober|\w+ challenge)\b|\b(\d{1,3}) day\b|\bfor (\d{1,3}) days\b"#)
 
     static func challengeDays(in words: String) -> Int? {

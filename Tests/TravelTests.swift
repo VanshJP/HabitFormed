@@ -36,11 +36,9 @@ import Testing
         #expect(goal.check(leg.id, at: .now.addingTimeInterval(1), adds: 3))
         #expect(!goal.check(leg.id, fromHealth: true))
         #expect(goal.climb.steps.map(\.adds) == [1, 3])
-        goal.uncheck(leg.id)
-        #expect(goal.climb.steps.map(\.adds) == [1])
     }
 
-    @Test func aStepTakenAtHomeCanBeTakenBackAway() throws {
+    @Test func aStepTakenAtHomeIsTheSameDayAway() throws {
         let container = try ModelContainer(for: Goal.self, Leg.self, Step.self, Reading.self, configurations: .init(isStoredInMemoryOnly: true))
         let context = container.mainContext
         let noon = ISO8601DateFormatter().date(from: "2027-03-10T17:00:00Z")!
@@ -62,10 +60,6 @@ import Testing
                 // Health does not log it twice.
                 #expect(!goal.check(legID, on: noon, at: noon, fromHealth: true))
             }
-        }
-        inZone("Europe/London") {
-            goal.uncheck(legID, on: noon)
-            #expect(goal.climb.steps.isEmpty)
         }
     }
 }

@@ -32,9 +32,13 @@ nonisolated enum Agreement {
             if isPlain { heard.entries = rules.entries } else { heard.guesses = rules.entries }
             return heard
         }
-        let seconded = parser.heard(model, of: parts)
+        let named = rules.entries.filter { isNamed($0, model, parts, parser) }
+        // What was said by its own name is not also something else.
+        let seconded = parser.heard(model, of: parts).filter { found in
+            !named.contains { $0.words == parts[found.part].clause.said && $0.goalID != found.entry.goalID }
+        }
         for entry in rules.entries {
-            if isStanding(entry, in: model) || seconded.contains(where: { same($0.entry, entry) && !disputes($0, entry, parser) && !denied(entry, in: model) }) {
+            if named.contains(entry) || isStanding(entry, in: model) || seconded.contains(where: { same($0.entry, entry) && !disputes($0, entry, parser) && !denied(entry, in: model) }) {
                 heard.entries.append(entry)
             } else {
                 heard.guesses.append(entry)
@@ -60,6 +64,8 @@ nonisolated enum Agreement {
         let clause = Clause(entry.words)
         if HeardDay.isUnsure(clause.whole) || parser.matcher.calendar.days(from: entry.day, to: parser.today) > 60 { return true }
         if entry.isReading, notNow.matches(clause.whole) { return true }
+        // "20 more users" are on top of however many there were, and nobody said.
+        if entry.change != nil, let goal = parser.matcher.profile(entry.goalID), goal.climb.isUnsaid, goal.counts == .audience { return true }
         guard case .step(_, let count, nil) = entry.what, let goal = parser.matcher.profile(entry.goalID), goal.counts != nil else { return false }
         let unit = goal.climb.number?.unit ?? ""
         return count == 1 && Amounts(clause, unit: unit).value(for: unit).map { $0 != 1 } ?? false
@@ -84,6 +90,17 @@ nonisolated enum Agreement {
         guard entry.isReading, entry.change == nil, !Clause(entry.words).namesSomeone else { return false }
         let of = model.filter { $0.goalID == entry.goalID }
         return !of.isEmpty && !of.contains { [.other, .planned].contains($0.happened) }
+    }
+
+    /// "Finished a book" is that step in its own words, so which goal it is for is
+    /// not in doubt, and the model need only say that it was done.
+    private static func isNamed(_ entry: Heard.Entry, _ model: [ModelItem], _ parts: [(clause: Clause, day: Date)], _ parser: HeardParser) -> Bool {
+        guard case .step(let leg, 1, _) = entry.what, let i = parts.firstIndex(where: { $0.clause.said == entry.words }),
+              model.contains(where: { $0.part == i && $0.happened == .did }), let climb = parser.matcher.profile(entry.goalID)?.climb,
+              let step = climb.legs.first(where: { $0.id == leg }) else { return false }
+        func content(_ text: String) -> Set<String> { Set(Words.of(text).map(\.stem)).subtracting(Lexicon.stops) }
+        let name = content(step.title)
+        return name.count > 1 && name == content(entry.words)
     }
 
     /// The model heard this goal spoken of and not done, and nowhere done.

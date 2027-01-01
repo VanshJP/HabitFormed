@@ -11,7 +11,7 @@ nonisolated extension Guide {
     ]
     private static let another = Pattern(#"\b(dog|cat|puppy|kitten|horse|pet|son|daughter|husband|wife|mom|dad)s?\b"#)
 
-    /// Your own weight or body fat, going by the words. What is lifted is in
+    /// Your own weight, or another number that Health keeps, going by the words. What is lifted is in
     /// pounds too, and it must never be written over by what you weigh, so in
     /// doubt it is neither.
     static func health(in title: String, unit: String) -> HealthNumber? {
@@ -20,6 +20,9 @@ nonisolated extension Guide {
         switch trail(for: wish)?.id {
         case "bodyfat": return unit == "%" ? .fat : nil
         case "weight", "gain": return ["lb", "kg"].contains(unit) && ownWeight.contains { $0.matches(wish.words) } ? .weight : nil
+        case "vo2": return unit == Climb.Number.vo2 ? .vo2 : nil
+        case "allsteps": return unit == "steps" ? .steps : nil
+        case "nights": return unit == Climb.Number.average ? .sleep : nil
         default: return nil
         }
     }

@@ -1,34 +1,16 @@
 import Foundation
 
-/// Goals asked for in one breath, each in the words that were said. They are
-/// made one after another, and none without its own Start.
-nonisolated struct Wishes: Equatable, Sendable, Codable {
+/// New things asked for in one breath, each in the words that were said. They are
+/// shown together, and none is made before someone says so.
+nonisolated struct Wishes: Identifiable, Equatable, Sendable, Codable {
     var goals: [String]
-    /// "And to do that I'll lift": the others are for the first.
-    var areForFirst = false
-    /// The goal they are for, once it is made.
-    var partOf: UUID?
-    /// Which of them the first one here is.
-    var place = 1
+    var id: String { goals.joined(separator: "\n") }
 
-    /// "Goal 2 of 3". One by itself goes without saying.
-    var standing: String? { place + goals.count > 2 ? "Goal \(place) of \(place + goals.count - 1)" : nil }
-
-    /// What is left to make after the first, which is `begun` unless it was
-    /// passed over.
-    func rest(after begun: Climb?) -> Wishes? {
-        guard goals.count > 1 else { return nil }
-        let whole = areForFirst ? begun.flatMap { $0.canHaveParts ? $0.id : nil } : partOf
-        return Wishes(goals: Array(goals.dropFirst()), partOf: whole, place: place + 1)
-    }
+    init(goals: [String]) { self.goals = goals }
 
     // MARK: - Kept until the app is open
 
     var saved: String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
-
-    init(goals: [String], areForFirst: Bool = false, partOf: UUID? = nil, place: Int = 1) {
-        (self.goals, self.areForFirst, self.partOf, self.place) = (goals, areForFirst, partOf, place)
-    }
 
     init?(saved: String) {
         guard let kept = try? JSONDecoder().decode(Wishes.self, from: Data(saved.utf8)), !kept.goals.isEmpty else { return nil }
@@ -45,7 +27,6 @@ nonisolated extension Wishes {
     private static let hanging = Pattern(#"^(by|before|in|on|for|at|until|every|per)\b"#)
     private static let correcting = Pattern(#"\b(no|wait|actually|sorry|i mean|i meant|make it|make that|scratch that)\b"#)
     private static let linking = Pattern(#"\b(to do (that|this|it)|to get there|to help( (me )?with (that|it))?|to make (that|it) happen|for (that|it)|with that)\b"#)
-    private static let means = Pattern(#"\bby \w+ing\b"#)
 
     /// None for "NONE", and all of what was said when nothing in the answer is
     /// theirs: it heard a goal and put it in words of its own.
@@ -66,7 +47,7 @@ nonisolated extension Wishes {
             }
         }
         guard !goals.isEmpty, !dropsDay(goals, of: said) else { return parted(said) }
-        return made(goals, of: said)
+        return made(goals)
     }
 
     /// Without the model: parted only where a part plainly has a goal of its own,
@@ -81,11 +62,11 @@ nonisolated extension Wishes {
                 goals[goals.count - 1] += " and " + part.trimmingCharacters(in: .whitespaces)
             }
         }
-        return goals.count > 1 && !correcting.matches(Words.plain(said)) ? made(goals, of: said) : Wishes(goals: [said])
+        return goals.count > 1 && !correcting.matches(Words.plain(said)) ? made(goals) : Wishes(goals: [said])
     }
 
-    private static func made(_ goals: [String], of said: String) -> Wishes {
-        Wishes(goals: goals.map { $0.prefix(1).uppercased() + $0.dropFirst() }, areForFirst: goals.count > 1 && [linking, means].contains { $0.matches(Words.plain(said)) })
+    private static func made(_ goals: [String]) -> Wishes {
+        Wishes(goals: goals.map { $0.prefix(1).uppercased() + $0.dropFirst() })
     }
 
     /// "I'm at 22 right now" is how it stands, and not what is wanted.

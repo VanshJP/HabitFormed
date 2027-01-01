@@ -56,28 +56,4 @@ nonisolated extension Guide {
                   gate: $0.gate, adds: $0.adds, health: $0.health, everyDays: $0.everyDays)
         }
     }
-
-    /// The same legs with their times scaled to end by the day. One-offs and
-    /// legs that add up to an amount are what they are.
-    static func resized(_ legs: [Climb.Leg], days: Int, style: Style) -> [Climb.Leg] {
-        func isScaled(_ leg: Climb.Leg) -> Bool { !leg.isOnce && leg.adds == 0 }
-        let steady = (legs.last?.isOnce == true ? legs.dropLast() : legs[...]).filter { !isScaled($0) }.reduce(0) { $0 + $1.weeks }
-        let scaled = legs.filter(isScaled).reduce(0) { $0 + $1.weeks }
-        // A slow count keeps its times and comes round sooner or later instead.
-        let legs = legs.map { leg in
-            guard leg.adds > 0, leg.everyDays > 0 else { return leg }
-            var leg = leg
-            let every = max(days - 3, 0) / max(leg.times, 1)
-            leg.everyDays = every > 7 ? every : 0
-            return leg
-        }
-        guard scaled > 0 else { return legs }
-        let share = min(max(Double(days) / 7 - steady, 0) / scaled, style == .fills ? .infinity : 3)
-        return legs.map { leg in
-            guard isScaled(leg) else { return leg }
-            var leg = leg
-            leg.times = min(max(Int(Double(leg.times) * share + 0.001), 1), 2_000)
-            return leg
-        }
-    }
 }

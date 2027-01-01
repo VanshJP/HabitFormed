@@ -5,6 +5,7 @@ extension Heard.Entry {
     /// "Log it", "Log $100", "Log it for yesterday".
     func yes(_ climb: Climb?) -> String {
         let what = switch what {
+        case .step(_, _, 1?) where climb?.number?.isMoney == false: "Log it"
         case .step(_, _, let amount?): climb?.number.map { "\(amount < 0 ? "Take out" : "Log") \($0.text(abs(amount)))" } ?? "Log it"
         case .step(_, let count, nil): count > 1 ? "Log \(count)" : "Log it"
         case .reading(let value): "Set \(climb?.number?.text(value) ?? "it")"
@@ -40,10 +41,10 @@ extension Receipt {
         for change in changes {
             let day = change.day?.pastName ?? ""
             if said[day] == nil { days.append(day) }
-            let times = max(change.steps.count, change.gone?.count ?? 0)
+            let times = change.steps.count
             said[day, default: []].append(
                 isOne && change.step == nil ? change.line
-                    : (change.step ?? change.label.trimmingCharacters(in: .punctuationCharacters)) + (times > 1 ? Card.count(times, once: false) : "")
+                    : (change.step ?? change.label.trimmingCharacters(in: .punctuationCharacters)) + (times > 1 ? times == 2 ? ", twice" : ", \(times) times" : "")
             )
         }
         return days.sorted { $0.isEmpty && !$1.isEmpty }.map { day in

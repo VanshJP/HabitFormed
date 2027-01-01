@@ -64,7 +64,7 @@ nonisolated extension Guide {
             let unit = o.says("countr") ? "countries" : o.says("state") ? "states" : o.says("park") ? "parks" : o.says("cit") ? "cities" : "places"
             let target = min(max(monthly(o, o.amount ?? 3), 1), 200)
             return tally(o, unit: unit, target: target, first: .once("List \(unit) to visit")) {
-                $0 == 1 ? "Visit a new \(Dial.single(unit))" : "Visit \($0) new \(unit)"
+                $0 == 1 ? "Visit a new \(unit.singular)" : "Visit \($0) new \(unit)"
             }
         },
         Trail("travel", #"\b(travel(l?ing)?( to| more| around)?|trip to|go to|visit|vacation (in|to)|backpack through|move abroad)\b.{0,6}\b(japan|italy|france|spain|iceland|europe|asia|africa|india|mexico|peru|greece|ireland|scotland|portugal|thailand|korea|china|australia|new zealand|brazil|egypt|switzerland|norway|hawaii|alaska|paris|london|tokyo|rome|bali|abroad)\b|\b(travel more|take a (trip|vacation)|trip to \w+)\b"#,

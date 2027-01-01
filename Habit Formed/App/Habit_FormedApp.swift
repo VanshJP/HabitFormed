@@ -1,41 +1,48 @@
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main
 struct Habit_FormedApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var health = HealthKitService()
+    @State private var notifications: NotificationService
+    @State private var timer: TimerCenter
+    @State private var dayTracker = DayTracker()
+    @State private var router: NotificationRouter
+
+    /// Before any window, since the widget, Siri, a reminder and Apple Health can
+    /// all start the app with none.
+    init() {
+        let notifications = NotificationService(), router = NotificationRouter()
+        _notifications = State(initialValue: notifications)
+        _router = State(initialValue: router)
+        _timer = State(initialValue: TimerCenter(notifications: notifications))
+        UNUserNotificationCenter.current().delegate = router
+        notifications.registerCategories()
+        router.modelContainer = HabitStore.container
+        LogHabitIntent.writeInApp = { await HabitLifecycle.writeWidgetLogs(in: HabitStore.context) }
+        AfterWrite.finish = { await HabitStore.refresh() }
+        #if DEBUG
+        HeardDebug.run()
+        if Demo.name == "sheet" { Preload.show() }
+        WorkoutWatch.showDemo()
+        #endif
+        guard !Demo.isOn, !Demo.isTesting else { return }
+        Preload.run()
+        Store.afterChange = AppShortcuts.goalsChanged
+        AppShortcuts.goalsChanged()
+        HealthWatch.start()
+        WorkoutWatch.start()
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environment(health)
+                .environment(notifications)
+                .environment(timer)
+                .environment(dayTracker)
         }
-        .modelContainer(Store.container)
-    }
-}
-
-/// Up before any window, since a check from the widget or the reminder, and
-/// Apple Health, can start the app with none.
-final class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        #if DEBUG
-        HeardDebug.run()
-        #endif
-        CheckStepIntent.write = { goal, leg, done in
-            let today = Calendar.current.startOfDay(for: .now)
-            if done {
-                _ = Logbook.apply([.init(goalID: goal, what: .step(legID: leg, count: 1, amount: nil), words: "", day: today)])
-            } else {
-                Logbook.uncheck(goal, leg: leg)
-            }
-        }
-        guard !Demo.isOn else { return true }
-        Store.afterChange = {
-            Reminder.rebuild()
-            GoalShortcuts.goalsChanged()
-        }
-        GoalShortcuts.goalsChanged()
-        Reminder.start()
-        HealthWatch.start()
-        return true
+        .modelContainer(HabitStore.container)
     }
 }

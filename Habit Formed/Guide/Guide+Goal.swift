@@ -69,7 +69,7 @@ nonisolated extension Guide {
         guard many <= 7, many == 1 || last.lowercased().hasSuffix("s"), !measures.contains(last.lowercased()) else {
             return (tidy(match[1] + "\(match[2]) \(match[3])" + match[4]), 1)
         }
-        let one = (words.dropLast() + [many == 1 ? last : Dial.single(last)]).joined(separator: " ")
+        let one = (words.dropLast() + [many == 1 ? last : last.singular]).joined(separator: " ")
         let article = one.first.map { "aeiou".contains($0.lowercased()) } == true ? "an" : "a"
         return (tidy("\(match[1])\(article) \(one)\(match[4])"), many)
     }
@@ -86,9 +86,13 @@ nonisolated extension Guide {
     private static let climbing = Pattern(#"^(get|reach|have|hit|grow|gain|earn)\b"#)
     private static let habits = Pattern(#"\b(more|less|better|regularly|often|habit|keep|practice|for \d+ (minutes|hours?))\b|^[a-z]+$"#)
 
+    /// One of these is all that is wanted: a plant is alive at the end of the year or it is not.
+    private static let single = Pattern(#"\balive\b|^(hike|climb) (a|1) (mountain|volcano|peak)$|^(\w+ )?(a )?hyrox$"#)
+
     /// Nobody said, so it is what people usually do. It shows, and one tap
     /// changes it.
     private static func usual(_ known: Plan?, _ wish: Wish) -> Int {
+        if single.matches(wish.words) { return 0 }
         if let known {
             // Ending in the thing itself, it is something to get to.
             if known.legs.count > 1, known.legs.last?.isOnce == true { return 0 }
@@ -100,15 +104,22 @@ nonisolated extension Guide {
 
     /// "Quit sugar" is a day without sugar, however many.
     private static func without(_ wish: Wish) -> String? {
-        let known = trail(for: wish).map { $0.write(Order(wish: wish, days: 300, startingAt: nil)).legs } ?? (isWithout(wish.words) ? plainDrafts(for: wish).legs : [])
-        return known.first { $0.title.hasPrefix(Climb.without) }?.title
+        if let known = trail(for: wish)?.write(Order(wish: wish, days: 300, startingAt: nil)).legs { return known.first { $0.title.hasPrefix(Climb.without) }?.title }
+        guard isWithout(wish.words) else { return nil }
+        let thing = wish.words.replacingOccurrences(of: #"^(stop|quit|no more|no|less|give up|cut out|avoid) "#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: "my ", with: "")
+        // "Interrupting people" can lose whom; other phrases cannot be cut.
+        return [thing, thing.replacingOccurrences(of: #" (people|others)$"#, with: "", options: .regularExpression)]
+            .map { Climb.without + $0 }.first { $0.count <= 29 } ?? "A day without giving in"
     }
 
     private static let falling = Pattern(#"^(lower|reduce|decrease|bring down|cut)\b|\bdown to\b"#)
 
-    /// A number with a name that no plan is known for: "500 reviews".
+    private static let score = Pattern(#"\d ([a-z]+ ){0,3}score$|\bscore (of|to) \d"#)
+
+    /// A number with a name that no plan is known for: "500 reviews", "140 sharp score".
     private static func plainNumber(_ wish: Wish, from now: Double?) -> Climb.Number? {
-        guard let amount = wish.amount, isStanding(amount.unit) else { return nil }
+        guard let amount = wish.amount, isStanding(amount.unit) || score.matches(wish.words) else { return nil }
         let isDown = wish.from.map { $0 > amount.value } ?? falling.matches(wish.words)
         let start = (now ?? wish.from).flatMap { isDown == ($0 > amount.value) ? $0 : nil }
         return .init(unit: amount.unit, start: start ?? (isDown ? (amount.value * 1.2).rounded(.up) : 0), target: amount.value)

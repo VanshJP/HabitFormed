@@ -80,7 +80,6 @@ private nonisolated let shapes: [Shape] = [
             #expect(!plan.asksStart)
         }
         holds(plan, shape.text)
-        for days in [3, 21, 90, 730] { holds(Guide.fit(plan, to: after(days), from: start), "\(shape.text) in \(days)") }
     }
 
     @Test func aTimeIsNotADeadline() throws {
@@ -118,121 +117,12 @@ private nonisolated let shapes: [Shape] = [
         ("stop interrupting people", "A day without interrupting"), ("stop procrastinating", "A day without procrastinating"),
         ("stop eating after 8pm", "A day without giving in"), ("stop being so hard on myself", "A day without giving in"),
     ]) func plainDaysWithout(_ text: String, _ step: String) {
-        #expect(Guide.plainDrafts(for: Guide.read(text, from: start)).legs.last?.title == step)
+        #expect(Guide.goal(text, from: start)?.legs.last?.title == step)
     }
 
     @Test func quittingAJobIsNotDaysWithout() {
         let wish = Guide.read("quit my job", from: start)
         #expect(!Guide.isWithout(wish.words))
-        #expect(!Guide.plainDrafts(for: wish).legs.contains { $0.title.hasPrefix(Climb.without) })
-    }
-
-    @Test func twoPullsInADayAreOneDayWithout() throws {
-        let plan = try #require(Guide.known("no sugar", from: start))
-        var goal = reach(plan, 1)
-        take(&goal, goal.legs[1], on: 1)
-        take(&goal, goal.legs[1], on: 1)
-        #expect(goal.dial(on: after(1), calendar: calendar).value == 1)
-    }
-
-    /// Real counts, lived a day at a time beside each other.
-    @Test func realCountsEndByTheirDay() throws {
-        var goals = try ["read 15 books", "make 3 quilts", "volunteer 50 hours"].map { climb(try #require(Guide.known($0, from: start))) }
-        for day in 0...calendar.days(from: start, to: goals[0].summitOn) {
-            for ask in goals.asks(on: after(day), calendar: calendar) where !ask.isDone {
-                guard case .step(let leg) = ask.kind, let i = goals.firstIndex(where: { $0.id == ask.goalID }) else { continue }
-                take(&goals[i], leg, on: day)
-            }
-        }
-        for goal in goals { #expect(goal.currentLeg == nil, "\(goal.title): \(goal.numberNow)") }
-    }
-
-    @Test func aLateSlowCountCanBeFitted() throws {
-        var goal = climb(try #require(Guide.known("read 15 books", from: start)))
-        #expect(goal.fitted(from: after(0), calendar: calendar) == goal.legs)
-        #expect(goal.isLate(on: after(250), calendar: calendar))
-        goal.legs = goal.fitted(from: after(250), calendar: calendar)
-        #expect(!goal.isLate(on: after(250), calendar: calendar))
-    }
-
-    @Test func aCountsDial() throws {
-        let plan = try #require(Guide.known("read 15 books", from: start))
-        var goal = climb(plan)
-        #expect(goal.dial(on: after(0), calendar: calendar).way == .once)
-        take(&goal, goal.legs[0], on: 0)
-        take(&goal, goal.legs[1], on: 1)
-        let dial = goal.dial(on: after(2), calendar: calendar)
-        #expect((dial.value, dial.notch, dial.way) == (1, 1, .done))
-        #expect((dial.words, dial.short) == ("of 15 books", "1 of 15 books"))
-    }
-
-    @Test func aTotalsDialFollowsTheRealAmount() throws {
-        var goal = climb(try #require(Guide.known("save $5,000", from: start)))
-        take(&goal, goal.legs[0], on: 0)
-        goal.steps.append(.init(legID: goal.legs[1].id, day: after(1), at: after(1).addingTimeInterval(60), adds: 1_200))
-        let dial = goal.dial(on: after(1), calendar: calendar)
-        #expect((dial.value, dial.notch) == (1_200, 100))
-        #expect((dial.words, dial.text, dial.short) == ("of $5,000", "1,200", "$1,200 of $5,000"))
-    }
-
-    @Test func aPlanCountsItsStretchAndProgressHoldsTheRest() throws {
-        let plan = try #require(Guide.known("run a half marathon in may", from: start))
-        var goal = reach(plan, 1)
-        let first = goal.dial(on: after(1), calendar: calendar)
-        #expect((first.value, first.words) == (0, "of \(plan.legs[1].times) times"))
-        take(&goal, goal.legs[1], on: 1)
-        let next = goal.dial(on: after(1), calendar: calendar)
-        #expect(next.value == 1 && next.morning == 0)
-        #expect(next.progress > first.progress)
-    }
-
-    @Test func daysWithoutCountUpAndAreNeverReset() throws {
-        let plan = try #require(Guide.known("no sugar", from: start))
-        var goal = reach(plan, 1)
-        for day in [1, 2, 9] { take(&goal, goal.legs[1], on: day) }
-        let dial = goal.dial(on: after(30), calendar: calendar)
-        #expect((dial.value, dial.way, dial.notch) == (3, .done, 1))
-        #expect((dial.words, dial.short) == ("days without sugar", "3 days"))
-    }
-
-    @Test func aLevelsStepDayCountsTheWeekAndItsNumberReads() throws {
-        var goal = reach(try #require(Guide.known("get to 10,000 users", from: start)), 1)
-        let step = goal.dial(on: after(7), calendar: calendar)
-        #expect((step.words, step.way, step.value) == ("of 5 this week", .done, 0))
-        goal.readings = [.init(at: after(8), value: 340)]
-        let number = try #require(goal.number)
-        let dial = goal.dial(for: .number(number, now: goal.numberNow), on: after(8), calendar: calendar)
-        #expect((dial.value, dial.notch, dial.way) == (340, 1, .level))
-        #expect((dial.words, dial.short) == ("users, going to 10,000", "340 users"))
-    }
-
-    @Test(arguments: [
-        ("lose 20 pounds", 182.0, "182.0 lb", "pounds, going to 162"),
-        ("get to 15% body fat", 21.4, "21.4%", "percent, going to 15"),
-        ("run a 5k in 25 minutes", 1_880, "31:20", "Going to 25:00"),
-    ]) func aReading(_ text: String, _ now: Double, _ short: String, _ words: String) throws {
-        let goal = climb(try #require(Guide.known(text, from: start, startingAt: now)))
-        let dial = goal.dial(for: .number(try #require(goal.number), now: now), on: after(0), calendar: calendar)
-        #expect((dial.short, dial.words) == (short, words))
-    }
-
-    /// Every plan, at every stretch of itself.
-    @Test func everyDialIsFit() {
-        for text in GuideCases.all.map(\.text) + shapes.map(\.text) {
-            guard let plan = Guide.known(text, from: start) else { continue }
-            var goal = climb(plan)
-            var before = 0.0
-            for day in 0..<60 {
-                if case .asks(let leg) = goal.day(after(day), calendar: calendar) { take(&goal, leg, on: day) }
-                for date in [after(day), after(day + 400), after(-3)] {
-                    let dial = goal.dial(on: date, calendar: calendar)
-                    #expect(dial.value >= 0 && !dial.words.isEmpty && !dial.short.isEmpty, "\(text) day \(day)")
-                    #expect(["behind", "overdue", " late"].allSatisfy { !dial.words.contains($0) })
-                }
-                let progress = goal.dial(on: after(day), calendar: calendar).progress
-                #expect(progress >= before && progress <= 1, "\(text) day \(day)")
-                before = progress
-            }
-        }
+        #expect(Guide.goal("quit my job", from: start)?.legs.contains { $0.title.hasPrefix(Climb.without) } == false)
     }
 }

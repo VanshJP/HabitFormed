@@ -20,9 +20,26 @@ nonisolated enum Legs {
             || !Lexicon.tags(of: Words.of(leg.title)).isDisjoint(with: tags)
     }
 
+    /// Two words for the same thing done: a soccer game is a match.
+    private static let sameAs = ["climb": "hike", "game": "match"].reduce(into: [:]) { $0[Words.stem($1.key)] = Words.stem($1.value) }
+
+    /// What is said, less the words that only say that it is over.
+    private static func content(_ words: [Word]) -> Set<String> {
+        Set(words.map { $0.value == nil ? sameAs[$0.stem] ?? $0.stem : $0.text }).subtracting(Lexicon.stops).subtracting(["finish", "complet"])
+    }
+
+    /// "Did a muscle up" is all of "Do a muscle up", and "practiced muscle ups" is not.
+    private static func isAll(_ leg: Climb.Leg, _ clause: Clause) -> Bool {
+        let words = Words.of(leg.title), own = content(words)
+        // Three of them are one of them, and ten of twenty are not.
+        let said = content(words.contains { $0.value != nil } ? clause.words : clause.words.filter { $0.value == nil })
+        return own.count > 1 ? own.isSubset(of: said) : !own.isEmpty && own == said
+    }
+
     /// A one-off is only checked when its own words are said, and the thing
     /// itself only when nearly all of it is.
     private static func names(_ leg: Climb.Leg, _ clause: Clause, in climb: Climb) -> Bool {
+        if leg.id == climb.legs.last?.id, isAll(leg, clause) { return true }
         let shared = shared(leg, clause)
         if climb.isSummitLeg(leg) { return shared.count >= 2 }
         let title = Set(Words.of(climb.title).map(\.stem))

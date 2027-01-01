@@ -8,6 +8,8 @@ nonisolated struct Heard: Equatable, Sendable {
     var wish: String?
     /// The words that fit no goal.
     var unplaced: [String] = []
+    /// Goals said to have risen or fallen, when nobody has said where they stand.
+    var unsaid: [UUID] = []
     /// Entries the two readers did not agree on: not written until someone says yes.
     var guesses: [Entry] = []
     /// Take the last sentence back, or the last of one goal.

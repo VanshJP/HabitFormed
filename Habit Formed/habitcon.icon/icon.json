@@ -1,43 +1,23 @@
 {
-  "fill-specializations": [
-    {
-      "value": {
-        "solid": "srgb:0.83922,0.83137,0.81569,1.00000"
-      }
-    },
-    {
-      "appearance": "dark",
-      "value": {
-        "solid": "srgb:0.17255,0.17255,0.17647,1.00000"
-      }
-    }
-  ],
+  "fill": {
+    "solid": "srgb:0.05098,0.51765,0.53333,1.00000"
+  },
   "groups": [
     {
       "layers": [
         {
-          "image-name-specializations": [
-            {
-              "value": "KeyDay.png"
-            },
-            {
-              "appearance": "dark",
-              "value": "KeyNight.png"
-            }
-          ],
-          "name": "Key",
-          "glass": false
+          "image-name": "Triangle.svg",
+          "name": "Triangle"
         }
       ],
       "shadow": {
         "kind": "none",
-        "opacity": 0
+        "opacity": 0.5
       },
       "translucency": {
         "enabled": false,
-        "value": 0.5
-      },
-      "specular": false
+        "value": 0.2
+      }
     }
   ],
   "supported-platforms": {

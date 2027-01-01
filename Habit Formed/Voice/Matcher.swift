@@ -24,8 +24,13 @@ nonisolated struct Matcher: Sendable {
         let tags = Lexicon.tags(of: clause.words)
         func share(_ count: Int) -> Double { Double(max(count, 1)).squareRoot() }
         let pool = profiles.filter { without ? isKept($0, clause, stems.union(tags)) : $0.vices.isEmpty || isWithout(clause) || isItsStep($0, clause) }
+        let isLookingOn = isLookingOn(clause), isWatched = clause.words.contains { ["watch", "watched", "watching", "tv"].contains($0.text) }
         let scored = pool.map { profile in
             var score = 0.0
+            // Soccer on TV is not a workout, and nor are new running shoes.
+            if isLookingOn, profile.climb.workouts != nil { return (profile, score) }
+            // And a match watched may not be one they went to.
+            if isWatched, profile.climb.title.lowercased().hasPrefix("go to ") { return (profile, score) }
             for stem in stems {
                 guard let weight = profile.stems[stem] else { continue }
                 score += weight / share(profiles.count { $0.stems[stem] != nil })
@@ -41,6 +46,13 @@ nonisolated struct Matcher: Sendable {
         let top = scored.map(\.1).max() ?? 0
         guard top >= 0.6 else { return [] }
         return scored.filter { $0.1 > top - 0.01 }.map(\.0)
+    }
+
+    private static let toAGame = Pattern(#"\b(went|been) to (a|an|the|my|his|her|their)( \w+){0,3} (game|match|tournament)\b"#)
+
+    /// "Watched soccer", "went to a soccer game": it was someone else's.
+    private func isLookingOn(_ clause: Clause) -> Bool {
+        clause.words.contains { Lexicon.onlooking.contains($0.text) } || Self.toAGame.matches(clause.words.map(\.text).joined(separator: " "))
     }
 
     /// "No sugar today", "didn't drink": going without is the thing done.
@@ -62,8 +74,7 @@ nonisolated struct Matcher: Sendable {
     func pick(_ found: [Profile], on day: Date) -> Profile? {
         if found.count <= 1 { return found.first }
         if let shown = found.first(where: { $0.climb.id == focus }) { return shown }
-        let asked = Set(profiles.map(\.climb).asks(on: day, calendar: calendar).map(\.goalID))
-        let inDay = found.filter { asked.contains($0.climb.id) }
+        let inDay = found.filter { if case .asks = $0.climb.day(day, calendar: calendar) { true } else { false } }
         let pool = inDay.isEmpty ? found : inDay
         let idle = pool.map { ($0, $0.climb.idleDays(on: day, calendar: calendar)) }
         let longest = idle.map(\.1).max() ?? 0

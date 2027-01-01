@@ -33,6 +33,23 @@ nonisolated extension Guide {
                 .often("Be in bed by 11", 30, 7),
             ])
         },
+        Trail("vo2", #"\bvo2( ?max)?\b.*\b\d|\b\d.*\bvo2( ?max)?\b"#) { o in
+            let target = min(max(o.amount ?? 50, 15), 95)
+            let start = o.startingAt.flatMap { $0 < target ? $0 : nil } ?? (target * 0.8).rounded()
+            return levelled(o, unit: Climb.Number.vo2, start: start, target: target, name: "VO2 max \(Int(target))",
+                            first: .once("Look up your VO2 max", "A watch works it out on a run"), legs: [
+                .often("Run for 30 minutes", 24, o.pace(3), "Slow enough to talk", health: .run),
+                .often("Run 4 fast minutes, 4 times", 12, 1, "Walk 3 minutes between", health: .run),
+                .often("Run for 45 minutes", 24, 3, health: .run),
+                .often("Run 5 fast minutes, 4 times", 12, 1, health: .run),
+            ])
+        },
+        // "Sleep 8 hours a night" is done each night. An average is where it stands.
+        Trail("nights", #"\b(avg|average|averaging)\b.*\b\d.*\b(sleep|a night)\b|\bsleep\b.*\b(avg|average)\b.*\d"#) { o in
+            let target = min(max(o.amount ?? 7, 3), 12)
+            return Outline(name: "\(target.formatted()) hours of sleep", style: .fills, legs: [.often("Be in bed on time", 60, 7, "Same wake time on weekends helps most")],
+                           number: .init(unit: Climb.Number.average, start: 0, target: target))
+        },
         Trail("credit", #"\bcredit score\b.*\d|\d.*\bcredit score\b"#) { o in
             let target = min(max(o.amount ?? 760, 350), 900)
             let start = o.startingAt.flatMap { $0 >= 300 && $0 < target ? $0 : nil } ?? target - 80

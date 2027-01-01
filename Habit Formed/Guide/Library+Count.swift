@@ -30,7 +30,7 @@ nonisolated extension Guide {
         func said(_ words: [String]) -> String {
             let does = verb.prefix(1).uppercased() + verb.dropFirst()
             guard each == 1 else { return "\(does) \(each) \(words.joined(separator: " "))" }
-            let one = (words.dropLast() + [Dial.single(words.last ?? last)]).joined(separator: " ")
+            let one = (words.dropLast() + [(words.last ?? last).singular]).joined(separator: " ")
             let article = one.first.map { "aeiou".contains($0.lowercased()) } == true && !one.hasPrefix("uni") ? "an" : "a"
             return "\(does) \(article) \(one)"
         }

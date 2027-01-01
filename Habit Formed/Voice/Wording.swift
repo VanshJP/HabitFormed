@@ -7,8 +7,8 @@ nonisolated enum Wording {
         change.step = after.legs.first { $0.id == legID }?.title
         if let number = after.number, abs(after.numberNow - before.numberNow) > 0.000_1 {
             change.label = after.numberName
-            change.from = number.text(before.numberNow, unit: number.isMoney)
-            change.to = number.text(after.numberNow, unit: number.isMoney)
+            change.from = number.text(before.numberNow, unit: number.isOfItself)
+            change.to = number.text(after.numberNow, unit: number.isOfItself)
             return
         }
         if let leg = after.legs.first(where: { $0.id == legID }) {
@@ -23,8 +23,8 @@ nonisolated enum Wording {
         }
         // A number said again, unchanged.
         change.label = after.number == nil ? after.name : after.numberName
-        change.from = after.number?.text(before.numberNow, unit: false) ?? ""
-        change.to = after.number?.text(after.numberNow, unit: false) ?? ""
+        change.from = after.number?.text(before.numberNow, unit: after.number?.isOfItself == true) ?? ""
+        change.to = after.number?.text(after.numberNow, unit: after.number?.isOfItself == true) ?? ""
     }
 
     static func left(_ climb: Climb, on day: Date = .now) -> String {
@@ -32,11 +32,13 @@ nonisolated enum Wording {
         // What goes on has nothing left, only a week.
         if climb.currentLeg?.goesOn == true { return climb.line(on: day)?.firstUppercased ?? "" }
         if let number = climb.number {
+            if number.isAverage { return climb.standing() }
             let togo = number.goesDown ? climb.numberNow - number.target : number.target - climb.numberNow
             if togo <= 0 { return "\(climb.name) reached" }
-            return number.isMoney || number.unit == "%" ? "\(number.text(togo)) to go" : "\(number.text(togo)) left"
+            return number.isOfItself ? "\(number.text(togo)) to go" : "\(number.text(togo)) left"
         }
         let togo = climb.stepsPlanned - climb.stepsTaken
-        return togo == 1 ? "1 step left" : "\(togo) steps left"
+        let step = climb.currentLeg?.title.hasPrefix(Climb.without) == true ? "day" : "step"
+        return "\(togo) \(step)\(togo == 1 ? "" : "s") left"
     }
 }

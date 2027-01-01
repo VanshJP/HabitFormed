@@ -42,7 +42,6 @@ extension Climb {
         #expect(asks == count)
         #expect(goal.currentLeg == nil)
         #expect(goal.steps.last!.day <= goal.summitOn)
-        #expect(!books(count, every: every).isLate(on: on(0), calendar: calendar))
     }
 
     @Test func aSlowCountLeftAloneDoesNotAskEveryDay() {
@@ -74,9 +73,8 @@ extension Climb {
         #expect(goal.day(on(0), calendar: calendar) == .done(run))
         #expect(goal.day(on(1), calendar: calendar) == .rests(until: on(7)))
         #expect(goal.week(of: on(0), calendar: calendar) == (3, 3))
-        #expect(goal.slack(of: run, on: on(1), calendar: calendar) == 6)
         #expect(goal.stepsTaken == 3)
-        #expect(goal.dial(on: on(0), calendar: calendar).short == "3 of 12 times")
+        #expect(goal.standing() == "3 of 12 steps")
     }
 
     @Test func morePullsThanAStretchHoldsCarryOn() {

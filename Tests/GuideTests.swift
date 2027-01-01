@@ -16,7 +16,6 @@ private func climb(_ plan: Plan) -> Climb {
 
 /// What every plan must hold to, whatever wrote it.
 func holds(_ plan: Plan, _ label: String, underway: Bool = false) {
-    let days = calendar.days(from: start, to: plan.summitOn)
     #expect((1...7).contains(plan.legs.count), "\(label): \(plan.legs.count) legs")
     #expect(!plan.name.isEmpty, "\(label)")
     for leg in plan.legs {
@@ -29,9 +28,6 @@ func holds(_ plan: Plan, _ label: String, underway: Bool = false) {
     // A weight starts on the scale, which is quick, whatever its first step is.
     let isWeighed = ["lb", "kg", "%"].contains(plan.number?.unit) && climb(plan).isGivenByHand
     if let first = plan.legs.first, !underway, !isWeighed { #expect(first.perWeek == 0 || first.times <= 30, "\(label): starts long") }
-    if days > 7 {
-        #expect(!climb(plan).isLate(on: start), "\(label): late at \(days) days")
-    }
     if let number = plan.number {
         let gates = plan.legs.compactMap(\.gate)
         #expect(gates == gates.sorted(by: number.goesDown ? (>) : (<)), "\(label): gates \(gates)")
@@ -58,30 +54,6 @@ func holds(_ plan: Plan, _ label: String, underway: Bool = false) {
         #expect(Guide.known(text, from: start) == nil)
     }
 
-    @Test(arguments: [3, 7, 10, 21, 42, 90, 180, 368, 730]) func holdsAtEverySpan(days: Int) {
-        let day = calendar.date(byAdding: .day, value: days, to: start)!
-        for item in GuideCases.all {
-            guard let plan = Guide.known(item.text, from: start) else { continue }
-            holds(Guide.fit(plan, to: day, from: start), "\(item.text) in \(days)")
-        }
-    }
-
-    @Test func fittingBringsBackWhatAShortTimeDropped() throws {
-        let plan = try #require(Guide.known("run a half marathon in may", from: start))
-        let short = Guide.fit(plan, to: calendar.date(byAdding: .day, value: 21, to: start)!, from: start)
-        #expect(short.legs.count < plan.legs.count)
-        let again = Guide.fit(short, to: plan.summitOn, from: start)
-        #expect(again.legs.map(\.title) == plan.legs.map(\.title))
-        #expect(again.legs.map(\.times) == plan.legs.map(\.times))
-    }
-
-    @Test func aRemovedStepStaysRemoved() throws {
-        var plan = try #require(Guide.known("run a half marathon in may", from: start))
-        plan.legs.remove(at: 1)
-        let later = calendar.date(byAdding: .day, value: 14, to: plan.summitOn)!
-        #expect(Guide.fit(plan, to: later, from: start, keepsLegs: true).legs.map(\.title) == plan.legs.map(\.title))
-    }
-
     @Test(arguments: [
         ("post 100 youtube videos", "Post a YouTube video"), ("cook 50 new recipes", "Cook a new recipe"),
         ("bake 20 apple pies", "Bake an apple pie"), ("host 6 dinner parties", "Host a dinner party"),
@@ -89,16 +61,7 @@ func holds(_ plan: Plan, _ label: String, underway: Bool = false) {
         let plan = try #require(Guide.known(text, from: start))
         #expect(plan.legs.last?.title == step)
         #expect(plan.legs.last?.adds == 1)
-        let rushed = Guide.fit(plan, to: calendar.date(byAdding: .day, value: 10, to: start)!, from: start)
-        holds(rushed, "\(text) in 10 days")
         holds(plan, text)
-    }
-
-    @Test func savingsFollowTheDay() throws {
-        let plan = try #require(Guide.known("save $5k", from: start))
-        #expect(plan.legs.last?.title == "Move $100 to savings")
-        let half = Guide.fit(plan, to: calendar.date(byAdding: .day, value: 180, to: start)!, from: start)
-        #expect(half.legs.last?.title == "Move $200 to savings")
     }
 
     @Test func aStartingNumberIsUsed() throws {
@@ -124,32 +87,6 @@ func holds(_ plan: Plan, _ label: String, underway: Bool = false) {
         }
     }
 
-    @Test func theModelIsNotTrusted() throws {
-        let wish = Guide.read("give a talk", from: start)
-        let outline = try #require(Guide.outline([
-            ("1. Draft the talk — slowly.", 9), ("Draft the talk, slowly", 2), ("", 1),
-            (String(repeating: "x", count: 90), 3), ("Choose a topic", 3),
-        ], for: wish))
-        #expect(outline.legs.map(\.title) == ["Say what done looks like", "Draft the talk, slowly", "Choose a topic"])
-        #expect(outline.legs.allSatisfy { $0.perWeek <= 7 && $0.note.isEmpty })
-        #expect(Guide.outline([("Only one", 1)], for: wish) == nil)
-    }
-
-    @Test(arguments: ["be happier", "fix up the garage", "stop biting my nails", "make 3 quilts", "x", ""])
-    func thePlainTrailSuitsAnything(_ text: String) {
-        let wish = Guide.read(text, from: start)
-        let outline = Guide.plainDrafts(for: wish)
-        let legs = Guide.legs(outline.legs, days: 368, style: outline.style)
-        holds(Plan(title: wish.title, name: outline.name, summitOn: wish.summitOn, legs: legs), text)
-    }
-
-    @Test func anythingGetsAPlanInTime() async {
-        let began = Date.now
-        let plan = await Guide.plan("Keep a sourdough starter going", from: start)
-        #expect(Date.now.timeIntervalSince(began) < 9)
-        holds(plan, "model")
-    }
-
     @Test func theEndOfTheMonthIsThisMonth() {
         let calendar = Calendar.current
         func end(_ text: String, _ y: Int, _ m: Int, _ d: Int) -> DateComponents {
@@ -159,18 +96,5 @@ func holds(_ plan: Plan, _ label: String, underway: Bool = false) {
         #expect(end("finish my taxes by the end of the month", 2026, 12, 29) == DateComponents(year: 2026, month: 12, day: 31))
         #expect(end("finish my taxes by the end of the month", 2027, 1, 31) == DateComponents(year: 2027, month: 2, day: 28))
         #expect(end("finish my taxes by the end of next month", 2026, 12, 29) == DateComponents(year: 2027, month: 1, day: 31))
-    }
-
-    @Test func aDayMovedAwayAndBackKeepsTheTrail() throws {
-        let start = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 4))!
-        func after(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: start)! }
-        let outline = Guide.Outline(name: "Juggling", style: .fills, legs: [
-            .once("Find three balls"), .often("Juggle for 5 minutes", 12, 3), .often("Juggle for 10 minutes", 24, 3),
-        ])
-        var plan = Plan(title: "Juggle zzyx", name: "Juggling", summitOn: after(20), legs: [], outline: outline)
-        plan = Guide.fit(plan, to: after(20), from: start)
-        plan = Guide.fit(plan, to: after(360), from: start)
-        #expect(plan.legs.map(\.title) == outline.legs.map(\.title))
-        #expect(plan.legs.reduce(0) { $0 + $1.weeks } > 48)
     }
 }

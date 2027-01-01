@@ -9,6 +9,8 @@ nonisolated struct Amounts: Sendable {
 
     private static let others: Set<String> = ["minute", "minutes", "min", "mins", "hour", "hours", "second", "seconds", "rep", "reps",
                                               "set", "sets", "am", "pm", "day", "days", "week", "weeks", "oclock"]
+    /// What there can be thousands of.
+    private static let thousands: Set<String> = ["users", "customers", "clients", "subscribers", "followers", "downloads", "signups", "members", "views", "visitors", "sales", "orders", "words", "steps"]
     private static let activities: Set<String> = ["run", "workout", "walk", "hik", "swim", "rid", "call", "session", "lesson", "clas",
                                                   "set", "lap", "time"]
 
@@ -19,6 +21,11 @@ nonisolated struct Amounts: Sendable {
             if word.text == "thrice" { times = 3 }
             guard let value = word.value else { continue }
             let next = i + 1 < words.count ? words[i + 1] : nil
+            // "4k users", and never "ran 5k".
+            if next?.text == "k", Self.thousands.contains(unit) {
+                values.append((value * 1_000, i + 2 < words.count ? words[i + 2].text : "", word.isMoney))
+                continue
+            }
             let after = next?.text ?? ""
             let isDistance = ["mile", "miles", "mi", "km", "k"].contains(after)
             let isOther = isDistance || Self.others.contains(after)

@@ -98,28 +98,6 @@ extension Climb {
         #expect(goal.numberNow == 8)
     }
 
-    @Test func theLastCampIsTheNumber() {
-        var number: Climb.Number? = .init(unit: "lb", start: 182, target: 170)
-        var legs: [Climb.Leg] = [
-            .init(title: "Weigh in"), .init(title: "Walk", times: 20, perWeek: 5, gate: 176), .init(title: "Lift", times: 20, perWeek: 3, gate: 170),
-        ]
-        var fewer = legs
-        fewer.take(off: legs[2], number: number)
-        #expect(fewer.last?.gate == 170)
-        #expect(!fewer.canRemove(fewer[1]))
-
-        legs.move(legs[2].id, by: -1)
-        #expect(legs.map(\.title) == ["Weigh in", "Lift", "Walk"])
-        #expect(legs.map(\.gate) == [nil, 176, 170])
-
-        legs.put(.init(title: "Sleep", times: 8, perWeek: 2), number: &number)
-        #expect(legs.map(\.title) == ["Weigh in", "Lift", "Sleep", "Walk"])
-        var further = legs[3]
-        further.gate = 165
-        legs.put(further, number: &number)
-        #expect(number?.target == 165)
-    }
-
     @Test func aNumberReachedPutsEverythingBehind() {
         var goal = climb([.init(title: "Write it down"), .init(title: "Ask", times: 20, perWeek: 5, gate: 10), .init(title: "Post", times: 20, perWeek: 5, gate: 100)],
                          number: .init(unit: "users", start: 0, target: 100))
@@ -142,21 +120,11 @@ extension Climb {
         goal.take(0, on: 0)
         goal.take(0, on: 7)
         #expect(goal.numberNow == 200)
-        #expect(goal.headline == "$200 of $5,000")
-        #expect(!goal.wantsNumber(on: on(30), calendar: calendar))
+        #expect(goal.standing() == "$200 of $5,000")
         // A reading starts the count again from there.
         goal.readings.append(.init(at: on(8), value: 1_000))
         goal.take(0, on: 14)
         #expect(goal.numberNow == 1_100)
-    }
-
-    @Test func theNumberIsAskedForOnceAWeek() {
-        var goal = climb([.init(title: "Ask", times: 9, perWeek: 7, gate: 10)], number: .init(unit: "users", start: 0, target: 10))
-        #expect(!goal.wantsNumber(on: on(6), calendar: calendar))
-        #expect(goal.wantsNumber(on: on(7), calendar: calendar))
-        goal.readings.append(.init(at: on(7), value: 3))
-        #expect(!goal.wantsNumber(on: on(13), calendar: calendar))
-        #expect(goal.wantsNumber(on: on(14), calendar: calendar))
     }
 
     @Test func altitudeRunsFromFootToTop() {
@@ -172,142 +140,10 @@ extension Climb {
         #expect(goal.altitude == 1)
     }
 
-    @Test func fittingEndsByTheDay() {
-        var goal = climb([.init(title: "Walk", times: 30, perWeek: 3), .init(title: "Hike", times: 30, perWeek: 3), .init(title: "Climb")], weeks: 10)
-        #expect(goal.isLate(on: on(0), calendar: calendar))
-        goal.take(0, on: 0)
-        goal.legs = goal.fitted(from: on(1), calendar: calendar)
-        #expect(!goal.isLate(on: on(1), calendar: calendar))
-        #expect(goal.done(goal.legs[0]) == 1)
-        #expect(goal.legs[0].times > 1)
-    }
-
-    @Test func weeksCountWhatWasAsked() {
-        var goal = climb([.init(title: "Run", times: 12, perWeek: 2)])
-        goal.take(0, on: 0)
-        goal.take(0, on: 3)
-        goal.take(0, on: 7)
-        let weeks = goal.weeks(through: on(15), calendar: calendar)
-        #expect(weeks.map(\.done) == [2, 1, 0])
-        #expect(weeks.map(\.share) == [1, 0.5, 0])
-    }
-
     @Test func sleepingGoalsAskNothing() {
         var goal = climb([.init(title: "Run", times: 12, perWeek: 2)])
         goal.startsOn = on(10)
         #expect(goal.day(on(3), calendar: calendar) == .asleep(until: on(10)))
-        #expect([goal].asks(on: on(3), calendar: calendar).isEmpty)
-        #expect([goal].asks(on: on(10), calendar: calendar).count == 1)
-    }
-}
-
-@Suite struct TodayTests {
-    /// Goals of one leg each, at these times a week.
-    private func year(_ paces: [Int]) -> [Climb] {
-        paces.enumerated().map { i, pace in
-            var goal = climb([.init(title: "Step \(i)", times: 200, perWeek: pace)], weeks: 40)
-            goal.place = i
-            return goal
-        }
-    }
-
-    @Test func aDayAsksForAHandful() {
-        let goals = year(Array(repeating: 3, count: 30))
-        #expect(goals.asks(on: on(0), calendar: calendar).count == 5)
-        #expect(goals.waiting(on: on(0), calendar: calendar).count == 25)
-    }
-
-    @Test func aFewGoalsAreAllShown() {
-        let goals = year([3, 3, 7, 1])
-        #expect(goals.waiting(on: on(0), calendar: calendar).isEmpty)
-        #expect(goals.asks(on: on(0), calendar: calendar).count == 4)
-    }
-
-    @Test func whatCannotWaitComesFirst() {
-        let goals = year([1, 1, 1, 1, 1, 7])
-        #expect(goals.asks(on: on(0), calendar: calendar).contains { $0.goalID == goals[5].id })
-    }
-
-    @Test func theChoiceHoldsAllDay() {
-        var goals = year([3, 3, 2, 2, 7, 1, 5, 4])
-        let before = goals.asks(on: on(0), calendar: calendar).map(\.id)
-        for ask in goals.asks(on: on(0), calendar: calendar) {
-            let i = goals.firstIndex { $0.id == ask.goalID }!
-            goals[i].take(0, on: 0)
-            #expect(goals.asks(on: on(0), calendar: calendar).map(\.id) == before)
-        }
-        let isDone = goals.asks(on: on(0), calendar: calendar).allSatisfy(\.isDone)
-        #expect(isDone)
-    }
-
-    /// Done every day as asked, twelve goals all get their turn, and the
-    /// weeks of those that fit are kept.
-    @Test func everyGoalGetsItsTurn() {
-        var goals = year([3, 3, 3, 2, 2, 2, 1, 1, 1, 1, 5, 5])
-        for d in 0..<28 {
-            let asks = goals.asks(on: on(d), calendar: calendar)
-            #expect(asks.count <= 5)
-            for ask in asks { goals[goals.firstIndex { $0.id == ask.goalID }!].take(0, on: d) }
-        }
-        for goal in goals {
-            let kept = goal.weeks(through: on(27), calendar: calendar).filter { $0.share == 1 }.count
-            #expect(kept == 4, "\(goal.legs[0].perWeek) a week kept \(kept) of 4")
-        }
-    }
-
-    /// More than fits in a week still leaves nobody out.
-    @Test func aCrowdStillRotates() {
-        var goals = year(Array(repeating: 7, count: 12))
-        for d in 0..<14 {
-            for ask in goals.asks(on: on(d), calendar: calendar) { goals[goals.firstIndex { $0.id == ask.goalID }!].take(0, on: d) }
-        }
-        let fewest = goals.map(\.steps.count).min() ?? 0
-        #expect(fewest >= 5)
-    }
-
-    @Test func campsStayInOrderWhenTheNumberChanges() {
-        var number: Climb.Number? = .init(unit: "users", start: 0, target: 10_000)
-        var legs: [Climb.Leg] = [10, 100, 1_000, 10_000].map { .init(title: "Ask", times: 9, perWeek: 3, gate: $0) }
-        legs[3].gate = 500
-        legs.put(legs[3], number: &number)
-        #expect(number?.target == 500)
-        #expect(legs.map(\.gate) == [10, 100, 500, 500])
-        var goal = climb(legs, number: number)
-        goal.readings = [.init(at: on(3), value: 500)]
-        #expect(goal.currentLeg == nil)
-    }
-
-    @Test func nothingMovesPastTheEnd() {
-        let run = Climb.Leg(title: "Run", times: 9, perWeek: 3), walk = Climb.Leg(title: "Walk", times: 9, perWeek: 3)
-        let race = Climb.Leg(title: "Race"), ask = Climb.Leg(title: "Ask", times: 9, perWeek: 3, gate: 100)
-        #expect([run, walk, race].canMove(run.id, by: 1))
-        #expect(![run, walk, race].canMove(walk.id, by: 1))
-        #expect(![run, walk, race].canMove(race.id, by: -1))
-        #expect(![run, ask].canMove(run.id, by: 1))
-        #expect([run, walk].canMove(run.id, by: 1))
-        #expect(![run, walk].canMove(run.id, by: -1))
-    }
-
-    @Test func fittingLeavesWhatOnlyTheNumberEnds() {
-        // Fifty weeks of saving do not fit in twenty by asking for fewer.
-        let save = Climb.Leg(title: "Move $100", times: 50, perWeek: 1, gate: 5_000, adds: 100)
-        var goal = climb([save], number: .init(unit: "$", start: 0, target: 5_000))
-        goal.summitOn = on(140)
-        #expect(goal.isLate(on: on(0)))
-        #expect(goal.fitted(from: on(0)) == goal.legs)
-
-        var run = climb([.init(title: "Run", times: 60, perWeek: 3), .init(title: "Race")])
-        run.summitOn = on(70)
-        #expect(run.isLate(on: on(0)))
-        run.legs = run.fitted(from: on(0))
-        #expect(!run.isLate(on: on(0)))
-    }
-
-    @Test func aFasterLegLeavesPastWeeksAsTheyWere() {
-        let slow = Climb.Leg(title: "Run", times: 4, perWeek: 2), fast = Climb.Leg(title: "Stretch", times: 70, perWeek: 7)
-        var goal = climb([slow, fast])
-        goal.steps = [0, 3, 7, 10].map { .init(legID: slow.id, day: on($0), at: on($0)) }
-        #expect(goal.currentLeg?.title == "Stretch")
-        #expect(goal.weeks(through: on(15), calendar: calendar).prefix(2).map(\.share) == [1, 1])
+        #expect(goal.asks(on: 10))
     }
 }

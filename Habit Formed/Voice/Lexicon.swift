@@ -26,12 +26,15 @@ nonisolated enum Lexicon {
 
     static let vices: Set<String> = ["sugar", "drink", "smoke", "phone", "caffeine"]
 
+    /// Words of someone who saw it done, or only got ready.
+    static let onlooking: Set<String> = ["watch", "watched", "watching", "saw", "seen", "tv", "ticket", "tickets", "buy", "bought", "buying", "ordered", "shoes", "signed", "booked"]
+
     /// Words that carry nothing about which goal is meant.
     static let stops: Set<String> = Set("""
         a an the to of my your our their for and or in on at i im ive is it its was were am be been with get got do did go went
         new more another one every each day week month year time minute min hour first pick some about then this that these today
         yesterday morning afternoon evening night tonight just me myself thing also finally again really actually so up out
-        are where who what when how can will would could should them they he she we us you his her from by as if than too very all any home monday tuesday wednesday thursday friday saturday sunday last ago make take have had has not no half bit little lot
+        are where who what when how can will would could should them they he she we us you his her from by as if than too very all any ups home monday tuesday wednesday thursday friday saturday sunday last ago make take have had has not no half bit little lot
         """.split(whereSeparator: \.isWhitespace).map { Words.stem(String($0)) })
 
     static func tags(_ stem: String) -> Set<String> { byStem[stem] ?? [] }

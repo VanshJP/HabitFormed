@@ -85,18 +85,10 @@ import Testing
         #expect(Wishes.read("floss every night\nDrink 8 glasses of water", of: "drink more water and floss every night")?.goals == ["Floss every night"])
     }
 
-    @Test func theOthersAreForTheFirst() throws {
-        #expect(Wishes.read("Weigh 170 by summer\nHit the gym four days a week", of: "I need to weigh 170 by summer and hit the gym four days a week to help with that")?.areForFirst == true)
-        #expect(Wishes.read("drink more water\nfloss every night", of: "drink more water and floss every night")?.areForFirst == false)
-        let wishes = Wishes(goals: ["Weigh 170", "Lift", "Walk"], areForFirst: true)
-        let weight = Climb(title: "Weigh 170", name: "170 lb", startsOn: .now, summitOn: .now, number: .init(unit: "lb", start: 190, target: 170), legs: [])
-        let rest = try #require(wishes.rest(after: weight))
-        #expect(rest == Wishes(goals: ["Lift", "Walk"], partOf: weight.id, place: 2))
-        #expect(rest.rest(after: nil) == Wishes(goals: ["Walk"], partOf: weight.id, place: 3))
-        #expect(wishes.standing == "Goal 1 of 3" && rest.standing == "Goal 2 of 3" && Wishes(goals: ["Lift"]).standing == nil)
-        #expect(wishes.rest(after: nil)?.partOf == nil && Wishes(goals: ["Lift"]).rest(after: weight) == nil)
-        // It waits for the app to be open, as it was.
-        #expect(Wishes(saved: rest.saved) == rest && Wishes(saved: "") == nil)
+    /// It waits for the app to be open, as it was.
+    @Test func whatWasAskedForIsKept() {
+        let wishes = Wishes(goals: ["Weigh 170", "Lift"])
+        #expect(Wishes(saved: wishes.saved) == wishes && Wishes(saved: "") == nil)
     }
 
     // MARK: - When to ask, and when it is over
