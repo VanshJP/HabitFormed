@@ -81,11 +81,10 @@ The best session lasts five seconds: open, log what you did, leave.
 - **Adding** (`Adding/`): a line for each, typed, pasted, said, or read from a photo.
   Under each is where it goes: what comes round every week is a habit on Today
   (`GoalDraft.isHabit`), and everything else a goal. Nothing is made before Add.
-- **The sheet for 2027** (`Preload`): put in once, on the first launch of all. Floss is
-  a habit, unless one with that in its name is there, and the other 23 are goals. With it come
-  Cardio and Strength training, 3 a week each, and a habit already there with a name about
-  working out is linked to workouts and not added twice. What was deleted stays gone. Take it
-  out before anyone else has the app.
+- **Nothing is put in by the app.** It starts with no habits and no goals, for everyone, and an
+  update leaves what is there as it is. Never fill the real stores at launch.
+- **The sheet for 2027** (`Preload`) is only for `-demo sheet` and the tests, in Debug builds: 23
+  goals, and Floss, Cardio and Strength training as habits.
 
 ## The guide (`Guide/`)
 
@@ -183,7 +182,7 @@ xcodebuild -project "Habit Formed.xcodeproj" -scheme "Habit Formed" \
   -destination "platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2" build
 ```
 
-Debug builds take `-demo sheet` (the goals it comes with, and habits with two months behind
+Debug builds take `-demo sheet` (the sheet for 2027, and habits with two months behind
 them; with `-lived 1` some numbers too), `year`, `plans`, `done`, `empty`, and `-open` with a
 screen: see `Demo`. `-pref.backdrop waves` has that behind it. Demo data is in memory and never touches the stores, and neither do the
 tests. The simulator has no speech recognition: `-speak "flossed and ran"` plays the words, and

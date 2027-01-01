@@ -1,19 +1,13 @@
+#if DEBUG
 import Foundation
 import SwiftData
 
-/// The sheet for 2027, there from the first time the app is opened: the goals on the
-/// goals page, and as habits what comes round every week: flossing from it, and cardio
-/// and strength training, which workouts log. They are written out, and not read from their words, so that each is just what was
-/// meant. Done once: one that is deleted stays deleted.
+/// The sheet for 2027, for `-demo sheet` and the tests: the goals on the goals page, and
+/// as habits what comes round every week. They are written out, and not read from their
+/// words, so that each is just what was meant. Never put in the real stores, which start
+/// empty, and left out of Release builds.
 enum Preload {
-    private static let key = "preload.2027"
     static let year = 2027
-
-    static func run() {
-        guard !Demo.isOn, !Demo.isTesting, !UserDefaults.standard.bool(forKey: key) else { return }
-        fill()
-        UserDefaults.standard.set(true, forKey: key)
-    }
 
     /// Adds those that are not there already, after any others.
     static func fill() {
@@ -101,7 +95,6 @@ enum Preload {
     ]
 }
 
-#if DEBUG
 extension Preload {
     /// For `-demo sheet`. `-lived 1` has numbers given and read, and a little done.
     static func show() {

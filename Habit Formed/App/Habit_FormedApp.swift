@@ -28,7 +28,6 @@ struct Habit_FormedApp: App {
         WorkoutWatch.showDemo()
         #endif
         guard !Demo.isOn, !Demo.isTesting else { return }
-        Preload.run()
         Store.afterChange = AppShortcuts.goalsChanged
         AppShortcuts.goalsChanged()
         HealthWatch.start()

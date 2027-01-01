@@ -5,7 +5,7 @@ import SwiftData
 /// never touched. Launch with `-demo year` (eight goals), `new` (one, day one),
 /// `plans` (fourteen from when a goal came with steps), `many` (all of those),
 /// `crowd` (twice that), a number for that many, `done` (today's habits logged),
-/// `empty`, or `sheet` for the goals the app comes with (`Preload`). All but `empty`
+/// `empty`, or `sheet` for the sheet for 2027 (`Preload`). All but `empty`
 /// have habits too. Add `-open goals`, `goal`, `number`, `add`, `listen`, `report`, `week`, `year`,
 /// `habit`, `timer`, `history`, `settings` or `new` to start there, with `-goal 2` for the
 /// third. Debug builds only.
